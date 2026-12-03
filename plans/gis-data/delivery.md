@@ -132,6 +132,10 @@ previewed and published it. An invalid replacement preserved the active asset.
 Both the public map and the dashboard displayed raster tiles and the `KELAS`
 legend. The existing GeoJSON form preview also passed.
 
+Selecting an intersection centers the map on its bounds at a zoom the
+archive supports. Chromium verified that all six intersections show colored
+pixels after selection from the default desktop and phone views.
+
 ## Progeo overlays
 
 The GeoJSON importer reprojects all four GIS team files from EPSG:32749.

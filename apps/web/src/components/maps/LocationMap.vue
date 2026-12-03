@@ -96,6 +96,7 @@ let ewsLayers: L.LayerGroup | undefined
 let observer: ResizeObserver | undefined
 let gisGroup: L.LayerGroup | undefined
 let gisPolygonRenderer: L.Canvas | undefined
+let gisToggleSequence = 0
 let locationWatch: number | undefined
 let locationMarker: L.Marker | undefined
 function clearLocation() {
@@ -140,6 +141,15 @@ function syncLocationPermission(permission: PermissionState | undefined, previou
   }
 }
 watch(locationPermission, syncLocationPermission)
+async function toggleGisLayer(id: string, code: string) {
+  const sequence = ++gisToggleSequence
+  await gis.toggle(id, code)
+  const overlay = gis.datasets.value[code]
+  if (sequence !== gisToggleSequence || !map || !gis.selected.value.includes(id) || overlay?.kind !== 'tiles') return
+  const { bounds, header } = overlay.data
+  const zoom = map.getBoundsZoom(bounds, false, L.point(48, 48))
+  map.setView(bounds.getCenter(), Math.max(header.minZoom, Math.min(zoom, header.maxZoom)), { animate: false })
+}
 function renderGis() {
   if (!gisGroup) return
   gisGroup.clearLayers()
@@ -516,7 +526,7 @@ onBeforeUnmount(() => {
                     :loading="gis.loading.value"
                     :loading-codes="gis.loadingCodes.value"
                     :error="gis.error.value"
-                    @toggle="gis.toggle"
+                    @toggle="toggleGisLayer"
                     @retry="gis.refresh"
                   />
                 </div>
