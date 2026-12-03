@@ -12,11 +12,14 @@ import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { z } from 'zod/v4'
 import { mapPinsSelectSchema } from '@southneuhof/api/src/routes/(authenticated)/map-pins/schema.ts'
+import { isGisTileDataset, isProgeoDataset } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
 import { routeLeaveCleanup } from '@/components/routing/routeTransition'
 import { rpc } from '@/framework/rpc'
 import { evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
 import GisLayerPicker from './GisLayerPicker.vue'
 import { gisLayers, useGisLayers } from './useGisLayers'
+import { GisRasterTiles } from './gisRasterTiles'
+import { progeoPopup } from './progeoPopups'
 import type { EwsFilters } from './ewsFilters'
 import { kalonganBoundingBox, useEwsStations, type EwsStation } from './useEwsStations'
 import { useCollection, type CollectionLoadContext } from '@southneuhof/loom'
@@ -142,8 +145,20 @@ function renderGis() {
   gisGroup.clearLayers()
   for (const definition of gisLayers) {
     if (!gis.selected.value.includes(definition.id)) continue
-    const data = gis.datasets.value[definition.code]
-    if (!data) continue
+    const overlay = gis.datasets.value[definition.code]
+    if (!overlay) continue
+    if (overlay.kind === 'tiles') {
+      new GisRasterTiles(overlay.data, { pane: 'gis-tiles' })
+        .on('tileerror', () => {
+          gis.error.value = `Ubin ${definition.label} tidak dapat dimuat.`
+        })
+        .addTo(gisGroup)
+      continue
+    }
+    const code = definition.code
+    const progeo = isProgeoDataset(code)
+    const companionCode = code === 'dusun-demografi' ? 'dusun-komoditas' : code === 'dusun-komoditas' ? 'dusun-demografi' : undefined
+    const companion = companionCode && gis.selected.value.includes(companionCode) ? gis.datasets.value[companionCode] : undefined
     const options: L.GeoJSONOptions & L.PathOptions = {
       pane: gisPane(definition.id),
       renderer: definition.id === 'kerentanan-fisik' || definition.id === 'rumah' ? gisPolygonRenderer : undefined,
@@ -154,33 +169,48 @@ function renderGis() {
           radius: feature.properties?.kind === 'tea' ? 9 : 7,
         }),
       onEachFeature: (feature, featureLayer) =>
-        featureLayer.bindPopup(() => {
-          const content = document.createElement('section')
-          const heading = document.createElement('h2')
-          heading.textContent = evacuationStyle(feature)?.label ?? definition.label
-          heading.className = 'font-semibold'
-          content.append(heading)
-          const fields = [
-            ['hazardClass', 'Kelas bahaya'],
-            ['vulnerabilityClass', 'Kelas kerentanan'],
-            ['landUse', 'Penggunaan lahan'],
-            ['estimatedPopulation', 'Estimasi penduduk'],
-            ['location', 'Lokasi'],
-            ['parcelId', 'ID persil'],
-            ['name', 'Nama'],
-          ]
-          for (const [key, label] of fields) {
-            const value = feature.properties?.[key]
-            if (value === null || value === undefined) continue
-            const line = document.createElement('p')
-            line.textContent = `${label}: ${String(value)}`
-            content.append(line)
-          }
-          return content
-        }),
+        featureLayer.bindPopup(
+          () => {
+            if (progeo) {
+              const related =
+                companion?.kind === 'geojson'
+                  ? companion.data.features.find(({ properties }) => properties?.Id === feature.properties?.Id && properties?.['NAMA DUSUN'] === feature.properties?.['NAMA DUSUN'])
+                  : undefined
+              return progeoPopup(code, feature, related)
+            }
+            const content = document.createElement('section')
+            const heading = document.createElement('h2')
+            heading.textContent = evacuationStyle(feature)?.label ?? definition.label
+            heading.className = 'font-semibold'
+            content.append(heading)
+            const fields = [
+              ['hazardClass', 'Kelas bahaya'],
+              ['vulnerabilityClass', 'Kelas kerentanan'],
+              ['landUse', 'Penggunaan lahan'],
+              ['estimatedPopulation', 'Estimasi penduduk'],
+              ['location', 'Lokasi'],
+              ['parcelId', 'ID persil'],
+              ['name', 'Nama'],
+            ]
+            for (const [key, label] of fields) {
+              const value = feature.properties?.[key]
+              if (value === null || value === undefined) continue
+              const line = document.createElement('p')
+              line.textContent = `${label}: ${String(value)}`
+              content.append(line)
+            }
+            return content
+          },
+          progeo ? { maxWidth: 360, maxHeight: 380 } : undefined
+        ),
     }
-    L.geoJSON(data, options).addTo(gisGroup)
+    L.geoJSON(overlay.data, options).addTo(gisGroup)
   }
+}
+function mapGisLegend(layer: (typeof gisLayers)[number]): ReturnType<typeof gisLegend> {
+  const overlay = gis.datasets.value[layer.code]
+  if (overlay?.kind === 'tiles') return overlay.data.metadata.legend
+  return isGisTileDataset(layer.code) ? [] : gisLegend(layer.id)
 }
 watch([gis.selected, gis.datasets], renderGis)
 function renderPins() {
@@ -314,6 +344,7 @@ onMounted(() => {
   const locationMap = L.map(host.value, { zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate, zoomControl: false, zoomSnap: 0.25 })
   const initialZoom = Math.min(locationMap.getBoundsZoom(bounds, false, L.point(32, 32)), 15)
   map = locationMap.setView(kalonganCenter, initialZoom)
+  map.createPane('gis-tiles').style.zIndex = '345'
   map.createPane('gis-polygons').style.zIndex = '350'
   gisPolygonRenderer = L.canvas({ pane: 'gis-polygons' })
   map.createPane('ews-ranges').style.zIndex = '360'
@@ -450,7 +481,7 @@ onBeforeUnmount(() => {
                   <h2 class="font-medium">{{ layer.label }}</h2>
                   <p v-if="layer.id === 'estimasi-penduduk'" class="mt-1">Estimasi berdasarkan luas permukiman.</p>
                   <ul class="mt-1 space-y-1">
-                    <li v-for="entry in gisLegend(layer.id)" :key="entry.label" class="flex items-center gap-2">
+                    <li v-for="entry in mapGisLegend(layer)" :key="entry.label" class="flex items-center gap-2">
                       <span
                         class="shrink-0 border"
                         :class="entry.symbol === 'point' ? 'size-3 rounded-full' : entry.symbol === 'line' ? 'h-1 w-5 rounded-full' : 'h-3 w-5 rounded-sm'"

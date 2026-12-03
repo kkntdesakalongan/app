@@ -1,6 +1,9 @@
 import { z } from "zod/v4";
 import { createSelectSchema } from "drizzle-orm/zod";
 import { gisData } from "./gis-data.table";
+import palette from "../../../../gis-land-use-palette.json" with { type: "json" };
+
+export const landUseLegend = palette;
 export const vulnerabilityClasses = ["RENDAH", "SEDANG", "TINGGI"] as const;
 export const vulnerabilityDatasets = [
   { code: "kerentanan-fisik", name: "Kerentanan Fisik", shapefile: "KERENTANAN_FISIK", classField: "KELAS" },
@@ -21,6 +24,66 @@ export const evacuationSupportingDatasets = [
   { code: "batas-administrasi", name: "Batas Administrasi", table: "batas administrasi_ar", geometry: "polygon", nameField: "WADMKD" },
 ] as const;
 
+export const progeoDatasets = [
+  { code: "dusun-demografi", name: "Demografi Dusun", geometry: "polygon" },
+  { code: "dusun-komoditas", name: "Komoditas Buah Dusun", geometry: "polygon" },
+  { code: "posyandu", name: "Posyandu", geometry: "point" },
+  { code: "puskesmas", name: "Puskesmas", geometry: "point" },
+] as const;
+export type ProgeoCode = (typeof progeoDatasets)[number]["code"];
+export function isProgeoDataset(code: string): code is ProgeoCode {
+  return progeoDatasets.some((dataset) => dataset.code === code);
+}
+
+const progeoText = z.string().trim().min(1).refine(
+  (value) => !/[<>]|\/\/|\b(?:blob|data|javascript):/iu.test(value),
+  "Gunakan teks biasa tanpa HTML atau URL.",
+);
+const dusunProperties = z.object({ Id: progeoText, "NAMA DUSUN": progeoText });
+const facilityProperties = z.object({ Nama: progeoText, Northing: z.number(), Easting: z.number() });
+export const progeoProperties = {
+  "dusun-demografi": dusunProperties.extend({
+    KK: z.number(),
+    RW: progeoText,
+    PENDUDUK: z.number(),
+    KEPADATAN: z.number(),
+    "PEN MISKIN": z.number(),
+    BALITA: z.number(),
+    LANSIA: z.number(),
+    DISABILITA: z.number(),
+    "IBU HAMIL": z.number(),
+    "PEN LAKI": z.number(),
+    "PEN WANITA": z.number(),
+  }),
+  "dusun-komoditas": dusunProperties.extend({ BUAH: progeoText }),
+  posyandu: facilityProperties.extend({ NO: z.int(), Dusun: progeoText }),
+  puskesmas: facilityProperties.extend({ NO: z.boolean() }),
+} satisfies Record<ProgeoCode, z.ZodObject>;
+
+export const intersectionDatasets = ([4, 6, 7, 9, 11, 13] as const).map((number) => ({
+  code: `intersection-${number}` as const,
+  name: `Interseksi ${number}`,
+}));
+
+export type GisTileCode = (typeof intersectionDatasets)[number]["code"];
+export function isGisTileDataset(code: string): code is GisTileCode {
+  return intersectionDatasets.some((dataset) => dataset.code === code);
+}
+
+export const gisTileMetadataSchema = z.object({
+  dataset_code: z.enum(intersectionDatasets.map(({ code }) => code)),
+  source_field: z.literal("KELAS"),
+  source_features: z.int().positive().max(2147483647),
+  legend: z.array(z.object({
+    label: z.string().trim().min(1),
+    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  })).min(1).refine((entries) => {
+    const colors = new Map(landUseLegend.map(({ label, color }) => [label, color]));
+    return new Set(entries.map(({ label }) => label)).size === entries.length &&
+      entries.every(({ label, color }) => color.toLowerCase() === (colors.get(label) ?? colors.get("Tidak tersedia")));
+  }, "Legenda KELAS harus menggunakan warna penggunaan lahan dan label yang unik."),
+});
+
 export const gisDatasets = [
   { code: "bahaya", name: "Bahaya", layers: ["bahaya"] },
   { code: "keterpaparan", name: "Keterpaparan", layers: ["penggunaan-lahan", "estimasi-penduduk"] },
@@ -28,7 +91,7 @@ export const gisDatasets = [
   { code: "area-terdampak", name: "Area Terdampak", layers: ["area-terdampak"] },
   { code: "persil-tanah", name: "Persil Tanah", layers: ["persil-tanah"] },
   { code: "jalur-evakuasi", name: "Jalur Evakuasi", layers: ["jalur-evakuasi"] },
-  ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets].map(({ code, name }) => ({ code, name, layers: [code] as const })),
+  ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets, ...intersectionDatasets, ...progeoDatasets].map(({ code, name }) => ({ code, name, layers: [code] as const })),
 ] as const;
 export const evacuationKinds = ["longsor-tes", "tes-tea", "tes", "tea"] as const;
 const evacuationProperties = z.object({
@@ -92,7 +155,11 @@ export const gisUpdateSchema = z.object({
   data: gisFeatureCollectionSchema,
 });
 export const gisCompressedUpdateSchema = gisUpdateSchema.pick({ filename: true }).extend({ gzipBase64: z.string().min(1) });
-export const gisUploadSchema = z.union([gisUpdateSchema, gisCompressedUpdateSchema]);
+export const gisTileFilenameSchema = z.strictObject({
+  filename: z.string().trim().min(1).max(255).regex(/^[^/\\]+\.pmtiles$/i, "Pilih berkas .pmtiles."),
+});
+export const gisTileUpdateSchema = gisTileFilenameSchema.extend({ tileKey: z.string().min(1) });
+export const gisUploadSchema = z.union([gisUpdateSchema, gisCompressedUpdateSchema, gisTileUpdateSchema]);
 export const gisMaxUploadBytes = 25 * 1024 * 1024;
 export const gisStoredRecordSchema = createSelectSchema(gisData);
 export const gisDataSelectSchema = gisStoredRecordSchema
@@ -103,7 +170,8 @@ export type GisFeatureCollection = z.infer<typeof gisFeatureCollectionSchema>;
 export function gisDatasetUpdateSchema(code: GisDatasetCode) {
   const vulnerability = vulnerabilityDatasets.find((entry) => entry.code === code);
   const supporting = evacuationSupportingDatasets.find((entry) => entry.code === code);
-  const expectedTypes = geometryTypes[supporting?.geometry ?? "polygon"];
+  const progeo = progeoDatasets.find((entry) => entry.code === code);
+  const expectedTypes = geometryTypes[progeo?.geometry ?? supporting?.geometry ?? "polygon"];
   return gisUpdateSchema.superRefine((input, context) => {
     const evacuationKindsPresent = new Set<string>();
     input.data.features.forEach((feature, index) => {
@@ -133,7 +201,9 @@ export function gisDatasetUpdateSchema(code: GisDatasetCode) {
         });
       }
       const propertySchema =
-        vulnerability
+        progeo
+          ? progeoProperties[progeo.code]
+          : vulnerability
           ? vulnerabilityProperties
           : supporting
             ? namedProperties

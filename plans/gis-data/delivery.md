@@ -106,3 +106,43 @@ files. Large upload requests use gzip and the bucket stores complete GeoJSON.
   `.local/verification/gis-layer-expansion`.
 - The Vercel API build runs database migrations in production. The self-hosted
   deploy workflow applies migrations to its own database.
+
+## Intersection overlays
+
+Prepare one archive at a time from the repository root. Keep the source ZIP
+filename as supplied by the GIS team. Use the coverage report to check the
+class counts, repairs, and classes with no pixels at zoom 19.
+
+```sh
+uv run --no-project --python 3.11 \
+  --with pyogrio==0.13.0 --with pyarrow==26.0.1 --with shapely==2.2.0 \
+  --with rasterio==1.4.4 --with pyproj==3.7.2 --with pmtiles==3.8.1 \
+  --with pillow==13.0.0 scripts/prepare-gis-intersection.py \
+  INTERSECTION13_DONE.zip intersection-13.pmtiles > intersection-13-coverage.json
+```
+
+In Settings > Data GIS, select the matching Interseksi record. Preview the
+prepared PMTiles archive, then submit it. The browser uploads the archive
+directly to the bucket. When the bucket uses a separate origin, its CORS
+configuration must allow PUT with `Content-Type` and `If-None-Match`.
+
+The development migration added six records. The local browser proof used
+the real Intersection 13 archive and an isolated MinIO bucket. The admin form
+previewed and published it. An invalid replacement preserved the active asset.
+Both the public map and the dashboard displayed raster tiles and the `KELAS`
+legend. The existing GeoJSON form preview also passed.
+
+## Progeo overlays
+
+The GeoJSON importer reprojects all four GIS team files from EPSG:32749.
+The uploaded attributes retain their source values after trimming text. The
+two dusun files contain the same 18 boundaries. The map joins the popup
+attributes by record ID and dusun name when both overlays are visible.
+
+The fruit gallery uses eight matching Wikimedia Commons photos. The popup
+lists the authors and licenses. The source GeoJSON determines the photos
+shown for each dusun.
+
+The local browser uploaded all four files. It verified the saved attributes
+and coordinates for all 46 features. A click on a dusun showed both attribute
+tables, a loaded fruit photo, and the photo credits.

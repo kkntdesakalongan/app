@@ -1,6 +1,15 @@
 import type { Feature } from 'geojson'
 import type { PathOptions } from 'leaflet'
-import { evacuationKinds, evacuationSupportingDatasets, vulnerabilityClasses, vulnerabilityDatasets } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+import {
+  evacuationKinds,
+  evacuationSupportingDatasets,
+  isProgeoDataset,
+  landUseLegend,
+  progeoDatasets,
+  vulnerabilityClasses,
+  vulnerabilityDatasets,
+  type ProgeoCode,
+} from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
 
 const evacuationStyles = {
   'longsor-tes': { label: 'Rute dari longsor ke TES', color: '#c2410c', symbol: 'line' },
@@ -17,25 +26,6 @@ export const hazardLegend = [
   { label: 'Rendah', color: '#16a34a' },
   { label: 'Sedang', color: '#eab308' },
   { label: 'Tinggi', color: '#dc2626' },
-  { label: 'Tidak tersedia', color: '#64748b' },
-]
-export const landUseLegend = [
-  { label: 'Alun-Alun', color: '#84cc16' },
-  { label: 'Gedung', color: '#7c3aed' },
-  { label: 'Hutan', color: '#166534' },
-  { label: 'Jalan', color: '#475569' },
-  { label: 'Ladang', color: '#a16207' },
-  { label: 'Makam', color: '#a3a3a3' },
-  { label: 'Pemukiman', color: '#c026d3' },
-  { label: 'Perkebunan', color: '#65a30d' },
-  { label: 'Sawah Irigasi', color: '#22c55e' },
-  { label: 'Sawah Tadah Hujan', color: '#a3e635' },
-  { label: 'Sekolah', color: '#ea580c' },
-  { label: 'Semak Belukar', color: '#4d7c0f' },
-  { label: 'Sungai', color: '#0284c7' },
-  { label: 'Tanah Kosong', color: '#d6b48c' },
-  { label: 'Tempat Ibadah', color: '#e11d48' },
-  { label: 'Tubuh Air', color: '#1d4ed8' },
   { label: 'Tidak tersedia', color: '#64748b' },
 ]
 export const populationLegend = [
@@ -55,6 +45,13 @@ const supportingColors = {
   'batas-administrasi': '#0369a1',
 } satisfies Record<(typeof evacuationSupportingDatasets)[number]['code'], string>
 
+const progeoColors = {
+  'dusun-demografi': '#0f766e',
+  'dusun-komoditas': '#7e22ce',
+  posyandu: '#0369a1',
+  puskesmas: '#be185d',
+} satisfies Record<ProgeoCode, string>
+
 export function gisPane(id: string) {
   if (id === 'jalur-evakuasi') return 'gis-routes'
   if (id === 'jaringan-jalan') return 'gis-roads'
@@ -66,6 +63,8 @@ export function gisLegend(id: string): { label: string; color: string; symbol?: 
   if (id === 'bahaya' || vulnerabilityDatasets.some(({ code }) => code === id)) return hazardLegend
   if (id === 'penggunaan-lahan') return landUseLegend
   if (id === 'estimasi-penduduk') return populationLegend
+  const progeo = progeoDatasets.find(({ code }) => code === id)
+  if (progeo) return [{ label: progeo.name, color: progeoColors[progeo.code], symbol: progeo.geometry === 'point' ? 'point' : undefined }]
   const supporting = evacuationSupportingDatasets.find(({ code }) => code === id)
   if (supporting) return [{ label: supporting.name, color: supportingColors[supporting.code], symbol: supporting.geometry === 'polygon' ? undefined : supporting.geometry }]
   return [
@@ -95,5 +94,5 @@ export function gisStyle(id: string, feature?: Feature): PathOptions {
   }
   if (entry.symbol === 'point') return { color: '#fff', weight: 2, fillColor: entry.color, fillOpacity: 1 }
   const outline = id === 'persil-tanah' || id === 'batas-administrasi'
-  return { color: entry.color, weight: outline ? 1 : 2, fillOpacity: outline ? 0 : 0.4 }
+  return { color: entry.color, weight: outline ? 1 : 2, fillOpacity: outline ? 0 : isProgeoDataset(id) ? 0.2 : 0.4 }
 }

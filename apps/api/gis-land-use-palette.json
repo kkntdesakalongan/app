@@ -1,0 +1,70 @@
+[
+  {
+    "label": "Alun-Alun",
+    "color": "#84cc16"
+  },
+  {
+    "label": "Gedung",
+    "color": "#7c3aed"
+  },
+  {
+    "label": "Hutan",
+    "color": "#166534"
+  },
+  {
+    "label": "Jalan",
+    "color": "#475569"
+  },
+  {
+    "label": "Ladang",
+    "color": "#a16207"
+  },
+  {
+    "label": "Makam",
+    "color": "#a3a3a3"
+  },
+  {
+    "label": "Pemukiman",
+    "color": "#c026d3"
+  },
+  {
+    "label": "Perkebunan",
+    "color": "#65a30d"
+  },
+  {
+    "label": "Sawah Irigasi",
+    "color": "#22c55e"
+  },
+  {
+    "label": "Sawah Tadah Hujan",
+    "color": "#a3e635"
+  },
+  {
+    "label": "Sekolah",
+    "color": "#ea580c"
+  },
+  {
+    "label": "Semak Belukar",
+    "color": "#4d7c0f"
+  },
+  {
+    "label": "Sungai",
+    "color": "#0284c7"
+  },
+  {
+    "label": "Tanah Kosong",
+    "color": "#d6b48c"
+  },
+  {
+    "label": "Tempat Ibadah",
+    "color": "#e11d48"
+  },
+  {
+    "label": "Tubuh Air",
+    "color": "#1d4ed8"
+  },
+  {
+    "label": "Tidak tersedia",
+    "color": "#64748b"
+  }
+]

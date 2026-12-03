@@ -1,9 +1,9 @@
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, shallowRef } from 'vue'
 import { z } from 'zod/v4'
-import type { FeatureCollection } from 'geojson'
-import { gisDatasets } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
-import { gisFeatureCollectionSchema } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+import { PMTiles } from 'pmtiles'
+import { gisDatasets, gisFeatureCollectionSchema, isGisTileDataset } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
 import { apiUrl } from '@/framework/rpc'
+import { readGisTileArchive, type GisOverlay } from './gisRasterTiles'
 const recordSchema = z.object({ code: z.string(), name: z.string(), layers: z.array(z.string()), available: z.boolean() })
 const layerLabels: Record<string, string> = {
   'penggunaan-lahan': 'Penggunaan Lahan',
@@ -13,7 +13,7 @@ export const gisLayers = gisDatasets.flatMap((dataset) => dataset.layers.map((id
 export function useGisLayers() {
   const available = ref<string[]>([])
   const selected = ref<string[]>([])
-  const datasets = ref<Record<string, FeatureCollection>>({})
+  const datasets = shallowRef<Record<string, GisOverlay>>({})
   const loading = ref(false)
   const error = ref('')
   const loadingCodes = ref<string[]>([])
@@ -38,10 +38,16 @@ export function useGisLayers() {
     if (existing) return existing
     loadingCodes.value = [...loadingCodes.value, code]
     const request = (async () => {
-      const response = await fetch(new URL(`public/gis-data/${encodeURIComponent(code)}`, apiUrl))
+      const url = new URL(`public/gis-data/${encodeURIComponent(code)}`, apiUrl)
+      if (isGisTileDataset(code)) {
+        const data = await readGisTileArchive(new PMTiles(`${url.href}/tiles`), code)
+        datasets.value = { ...datasets.value, [code]: { kind: 'tiles', data } }
+        return
+      }
+      const response = await fetch(url)
       if (!response.ok) throw new Error('Data lapisan tidak dapat dimuat. Coba lagi.')
       const data = gisFeatureCollectionSchema.parse(await response.json())
-      datasets.value = { ...datasets.value, [code]: data }
+      datasets.value = { ...datasets.value, [code]: { kind: 'geojson', data } }
     })()
     pending.set(code, request)
     try {

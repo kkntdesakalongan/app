@@ -8,9 +8,12 @@ import {
   gisCodeSchema,
   gisDatasetUpdateSchema,
   gisGeometrySchema,
+  isProgeoDataset,
+  progeoProperties,
   vulnerabilityClasses,
   vulnerabilityDatasets,
   type GisFeatureCollection,
+  type ProgeoCode,
 } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
 
 export type { GisFeatureCollection } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
@@ -68,6 +71,32 @@ const evacuationTables = {
 
 type Geometry = z.infer<typeof gisGeometrySchema>
 type Position = [number, number]
+
+const utm49South = proj4('EPSG:32749', 'EPSG:4326')
+const utmPosition = z.tuple([z.number(), z.number()]).transform((point) => utm49South.forward(point))
+const utmPolygon = z.array(z.array(utmPosition))
+const utmGeometry = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('Point'), coordinates: utmPosition }),
+  z.object({ type: z.literal('Polygon'), coordinates: utmPolygon }),
+  z.object({ type: z.literal('MultiPolygon'), coordinates: z.array(utmPolygon) }),
+])
+const namedCrs = z.object({ type: z.literal('name'), properties: z.object({ name: z.string() }) })
+const inheritedCrs = z.never({ error: 'Tentukan sistem koordinat pada koleksi GeoJSON.' }).optional()
+
+function readProgeoCollection(data: unknown, code: ProgeoCode) {
+  const { crs } = z.object({ crs: namedCrs.optional() }).parse(data)
+  const name = crs?.properties.name
+  const projected = name === 'EPSG:32749' || name === 'urn:ogc:def:crs:EPSG::32749'
+  if (name !== undefined && !projected && !['EPSG:4326', 'urn:ogc:def:crs:EPSG::4326', 'urn:ogc:def:crs:OGC:1.3:CRS84'].includes(name)) {
+    throw new Error('Sistem koordinat GeoJSON tidak didukung.')
+  }
+  const feature = inputFeature.extend({
+    crs: inheritedCrs,
+    geometry: z.looseObject({ crs: inheritedCrs }).pipe(projected ? utmGeometry : gisGeometrySchema),
+    properties: progeoProperties[code],
+  })
+  return collection.extend({ features: z.array(feature).min(1).max(50000) }).parse(data)
+}
 
 function readGeometry(bytes: Uint8Array, project: (point: Position) => Position): Geometry {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -133,6 +162,10 @@ export async function convertGisBytes(bytes: ArrayBuffer, filename: string, inpu
   const vulnerability = vulnerabilityDatasets.find((dataset) => dataset.code === code)
   const supporting = evacuationSupportingDatasets.find((dataset) => dataset.code === code)
   const validate = (data: unknown) => gisDatasetUpdateSchema(code).parse({ filename, data }).data
+  if (isProgeoDataset(code)) {
+    if (extension !== 'geojson' && extension !== 'json') throw new Error('Gunakan berkas GeoJSON.')
+    return validate(readProgeoCollection(JSON.parse(new TextDecoder().decode(bytes)), code))
+  }
   let data: unknown
   if (extension === 'gpkg' && !vulnerability) {
     const SQL = await initSqlJs({ locateFile: () => wasmUrl })

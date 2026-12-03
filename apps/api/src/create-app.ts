@@ -18,9 +18,9 @@ export function createApp(routeManifest: FileRouteManifest) {
       .use('*', assetRequestContext())
       .use('*', cors({
         origin: (origin) => origin,
-        allowHeaders: ['Content-Type', 'Authorization'],
+        allowHeaders: ['Content-Type', 'Authorization', 'Range'],
         allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        exposeHeaders: ['Set-Cookie', 'Content-Disposition'],
+        exposeHeaders: ['Set-Cookie', 'Content-Disposition', 'Content-Range', 'ETag', 'Accept-Ranges'],
         credentials: true,
       }))
       .use('/gis-data/update/*', bodyLimit({ maxSize: gisMaxUploadBytes, onError: (c) => c.json({ message: 'GIS data exceeds 25 MiB.' }, 413) }))
