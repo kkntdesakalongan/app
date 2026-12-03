@@ -33,7 +33,8 @@ async function transform(file: File, context: { signal: AbortSignal }) {
   }
   const data = await convertGisFile(file, gisCodeSchema.parse(props.code), context.signal)
   if (context.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError')
-  const processed = new File([JSON.stringify(data)], `${file.name}.geojson`, { type: 'application/geo+json' })
+  const filename = file.name.toLowerCase().endsWith('.geojson') ? file.name : `${file.name}.geojson`
+  const processed = new File([JSON.stringify(data)], filename, { type: 'application/geo+json' })
   previews.set(processed, { kind: 'geojson', data })
   return processed
 }

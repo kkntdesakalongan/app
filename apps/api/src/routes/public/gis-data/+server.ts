@@ -11,10 +11,12 @@ export const GET = defineRoute({
       .from(gisData)
       .where(isNotNull(gisData.assetKey))
       .orderBy(gisData.code);
+    const baseUrl = new URL(c.req.url);
+    if (c.req.header("x-forwarded-proto") === "https") baseUrl.protocol = "https:";
     return c.json({
       data: rows.map((row) => ({
         ...gisRecord(row),
-        url: new URL(`/api/public/gis-data/${row.code}${isGisTileDataset(row.code) ? "/tiles" : ""}`, c.req.url).toString(),
+        url: new URL(`/api/public/gis-data/${row.code}${isGisTileDataset(row.code) ? "/tiles" : ""}`, baseUrl).toString(),
       })),
     });
   },
