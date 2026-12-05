@@ -85,6 +85,27 @@ function addFruitPhotos(content: HTMLElement, value: unknown) {
   content.append(gallery, credits)
 }
 
+export function batasDusunPopup(feature: Feature) {
+  const properties = feature.properties ?? {}
+  const content = document.createElement('section')
+  const heading = document.createElement('h2')
+  heading.textContent = String(properties['NAMA DUSUN'] ?? 'Batas Dusun')
+  heading.className = 'font-semibold'
+  content.append(heading)
+  if ('RW' in properties && properties.RW !== null && properties.RW !== undefined) {
+    const details = document.createElement('dl')
+    details.className = 'mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-1'
+    const term = document.createElement('dt')
+    term.className = 'font-medium'
+    term.textContent = 'RW'
+    const description = document.createElement('dd')
+    description.textContent = formatAttribute(properties.RW)
+    details.append(term, description)
+    content.append(details)
+  }
+  return content
+}
+
 export function progeoPopup(code: ProgeoCode, feature: Feature, companion?: Feature) {
   const properties = { ...companion?.properties, ...feature.properties }
   const content = document.createElement('section')

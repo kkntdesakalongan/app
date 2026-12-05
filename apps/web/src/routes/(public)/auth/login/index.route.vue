@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { clearIdentity, refreshIdentity } from '@/framework/identity'
-import Logo from '@/assets/corporate/common/Logo.vue'
+import BrandLockup from '@/components/branding/BrandLockup.vue'
 import config from '@/config'
 import { resolvePostLoginRoute } from '@/router/navigation'
 import { consumePostLoginRedirect } from '@/utils/post-login-redirect'
@@ -83,7 +83,7 @@ async function login() {
 <template>
   <Card class="mx-auto flex w-full max-w-md flex-col gap-5 p-5 sm:gap-6 sm:p-8">
     <div class="flex items-center justify-between gap-3">
-      <Logo class="w-12 shrink-0" />
+      <BrandLockup surface="solid" :show-title="false" />
       <Button variant="text" href="/map" class="min-h-11 px-2">
         <template #icon
           ><span aria-hidden="true"><Icon name="map-2" /></span

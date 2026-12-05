@@ -150,3 +150,26 @@ shown for each dusun.
 The local browser uploaded all four files. It verified the saved attributes
 and coordinates for all 46 features. A click on a dusun showed both attribute
 tables, a loaded fruit photo, and the photo credits.
+
+## Batas Dusun (from `dusun-demografi`)
+
+`dusun-demografi` now declares `layers: ["dusun-demografi", "batas-dusun"]` in
+the shared GIS schema, using the same multi-layer dataset contract as
+`keterpaparan` (`["penggunaan-lahan", "estimasi-penduduk"]`). No new database
+migration or upload format was added; `Settings > Data GIS` lists both supplied
+layers for `dusun-demografi`, and `batas-dusun` can later be split into its
+own dataset if Tim Peta Dasar delivers a standalone boundary file.
+
+`batas-dusun` replaces the informational placeholder inside `Batas Wilayah
+(Peta Dasar)`, renders as a dashed `#9a3412` outline (`fillOpacity: 0`) with a
+matching dashed outline legend/catalog swatch, displays zoom-gated
+(`zoom >= 13`) non-interactive centered `NAMA DUSUN` labels with light/dark-safe
+text halos, shows a concise `NAMA DUSUN` + `RW` popup while preserving joined
+Progeo popups when `dusun-demografi` or `dusun-komoditas` are also active, and
+indexes dusun polygons in map search across `/map` and `/dashboard`.
+
+Checks for `batas-dusun`:
+- `pnpm --filter @southneuhof/api type-check` and `pnpm --filter @southneuhof/api lint` passed.
+- `pnpm --filter @southneuhof/api test` failed during `db:migrate:test` (`ECONNREFUSED localhost:5432`, local `postgresql@16` stopped); DB-independent Vitest specs (`src/__tests__/route-contract.spec.ts`, `src/schema.spec.ts`) passed (12/12).
+- `pnpm --filter @southneuhof/sdk type-check` and `pnpm run test:surface-architecture` (34/34 checks) passed.
+- `pnpm --filter @southneuhof/framework-web type-check`, `lint`, `test` (57 files, 283 tests), and `build` passed (with `XDG_CONFIG_HOME` overriding pnpm's local `12.1.0` shim placeholder so system `pnpm 10.28.2` ran nested scripts).

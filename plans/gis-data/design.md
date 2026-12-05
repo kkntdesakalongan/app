@@ -33,6 +33,7 @@ upload metadata. Seeds insert missing records and preserve uploaded data.
 | kerentanan-fisik, fasilitas-kesehatan, fasilitas-umum, fasilitas-pendidikan, rumah | Kerentanan Fisik, Fasilitas Kesehatan, Fasilitas Umum, Fasilitas Pendidikan, Rumah |
 | kerentanan-lingkungan, kelas-hutan, kelas-semak | Kerentanan Lingkungan, Kelas Hutan, Kelas Semak |
 | rambu-jalur-evakuasi, rambu-peringatan, titik-longsor, jaringan-jalan, masjid, batas-administrasi | Rambu Jalur Evakuasi, Rambu Peringatan, Titik Longsor, Jaringan Jalan, Masjid, Batas Administrasi |
+| dusun-demografi | Demografi Dusun, Batas Dusun |
 
 All records start without a file. Settings provides list, detail, and update.
 There are no create or delete operations. Existing role permissions govern
@@ -75,15 +76,16 @@ The Risiko folder has no source files.
 
 ## Map interaction
 
-Add Lapisan inside the existing bottom map filter toolbar.
-It opens one flat list of independent layer controls. Any combination is valid.
-Unavailable datasets cannot be selected. Closing the control preserves visibility.
-Both public map and dashboard use the same map component.
-Keep existing pins, EWS controls, toolbar actions, safe areas, and navigation.
-Draw markers above polygons and use consistent overlay ordering.
-Each visible layer has meaningful styling and legend text.
-Jalur Evakuasi shows both route stages and the TES and TEA points together.
-Use current Loom controls, app fonts, and light and dark theme tokens.
+Add Map layers in the bottom controls (shared by `/map` and `/dashboard`), organizing all 32 layers across 30 datasets in an extensible, Drive-aligned 7-group catalog:
+1. `batas-wilayah` — Batas Wilayah (Peta Dasar): `batas-administrasi` and `batas-dusun` (supplied as a second independent layer from `dusun-demografi`, mirroring `keterpaparan` -> `["penggunaan-lahan", "estimasi-penduduk"]`).
+2. `bahaya` — Bahaya (`OUTPUT / BAHAYA`): direct `bahaya` layer and nested collapsible subgroup `bahaya-interseksi` (`Skoring & Interseksi (Raster)`, default collapsed) holding `intersection-4`, `intersection-6`, `intersection-7`, `intersection-9`, `intersection-11`, and `intersection-13`.
+3. `keterpaparan` — Keterpaparan (`OUTPUT / KETERPAPARAN`): `penggunaan-lahan` and `estimasi-penduduk`.
+4. `kerentanan` — Kerentanan (`OUTPUT / KERENTANAN`): `Kerentanan Fisik` (`kerentanan-fisik`, `fasilitas-kesehatan`, `fasilitas-umum`, `fasilitas-pendidikan`, `rumah`) and `Kerentanan Lingkungan` (`kerentanan-lingkungan`, `kelas-hutan`, `kelas-semak`).
+5. `jalur-evakuasi` — Jalur Evakuasi (`OUTPUT / JALUR EVAKUASI`): `jalur-evakuasi`, `rambu-jalur-evakuasi`, `rambu-peringatan`, `titik-longsor`, `jaringan-jalan`, and `masjid`.
+6. `tanah-musnah` — Tanah Musnah (`OUTPUT / TANAH MUSNAH`): `area-longsor`, `area-terdampak`, and `persil-tanah`.
+7. `progeo` — Progeo (Profil Dusun & Kesehatan) (`PROGEO/`): `dusun-demografi`, `dusun-komoditas`, `posyandu`, and `puskesmas`.
+
+Approved UI exception: replace the prior flat 31-item list with collapsible Drive groups, active/available counts, inline symbol swatches matching `gisLegend`, an in-panel search/filter input that auto-expands matching groups, `Bersihkan semua`, and group-level `Aktifkan grup` / `Matikan grup` controls that explicitly exclude PMTiles raster layers (`intersection-*`) from bulk activation. Unavailable datasets show `Belum diunggah` and cannot be selected. Closing the control preserves visibility. `/map` also supports `?preset=<group-id>` (expanding the group and enabling available primary vector layers while leaving raster intersections off) and `?layers=id1,id2` deep links. Both public map and dashboard use the same map component (`LocationMap`), with `/dashboard` isolated from URL query-param side effects. Keep existing pins, EWS controls, toolbar actions, safe areas, and navigation. Draw markers above polygons and use consistent overlay ordering (`gis-tiles` -> `gis-polygons` -> `ews-ranges` -> `gis-roads` -> `gis-routes` -> `gis-points`). Each visible layer has meaningful styling and legend text. Jalur Evakuasi shows both route stages and the TES and TEA points together. Use current Loom controls, Reka UI primitives, app fonts, and light and dark theme tokens.
 
 ## Verification
 
@@ -127,6 +129,15 @@ Prove that a failed replacement preserves the active archive.
 Add Demografi Dusun, Komoditas Buah Dusun, Posyandu, and Puskesmas as separate
 overlays. Accept the supplied GeoJSON in Settings > Data GIS. Reproject the
 declared EPSG:32749 geometry to WGS84 before preview and storage.
+
+`dusun-demografi` also supplies `batas-dusun` (`Batas Dusun`) as an independent
+boundary overlay in `Batas Wilayah (Peta Dasar)`, sharing the same cached
+dataset (`Id`, `NAMA DUSUN`, `RW`) without requiring a separate upload or
+database migration. `batas-dusun` renders as a crisp dashed boundary outline
+(`fillOpacity: 0`) with zoom-gated (`zoom >= 13`) non-interactive centered
+`NAMA DUSUN` labels, a concise `NAMA DUSUN` + `RW` popup when active alone, and
+map search support; if Tim Peta Dasar later delivers a standalone boundary file,
+`batas-dusun` can be split into its own dataset code and migration.
 
 Show the source attributes when a visitor selects a feature. When both dusun
 overlays are visible, match the record ID and dusun name in the popup so one

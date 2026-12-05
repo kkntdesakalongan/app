@@ -106,20 +106,23 @@ describe('createAuthGuard', () => {
     expect(result).toEqual({ name: 'auth-login' })
   })
 
-  it('opens the public map at the root for a signed-out visitor', async () => {
+  it('allows a signed-out visitor to open the landing page at root without redirecting', async () => {
     const guard = createAuthGuard()
-    const result = await guard({ name: 'root', fullPath: '/', path: '/', meta: {}, matched: [{}] } as any, {} as any, next)
+    const result = await guard({ name: 'home', fullPath: '/', path: '/', meta: {}, matched: [{}] } as any, {} as any, next)
 
-    expect(result).toEqual({ name: 'map' })
+    expect(result).toBe(true)
+    expect(loadIdentitySpy).not.toHaveBeenCalled()
+    expect(saveRedirectSpy).not.toHaveBeenCalled()
   })
 
-  it('opens the configured default at the root for a signed-in user', async () => {
+  it('allows a signed-in user to open the landing page at root without redirecting', async () => {
     loadIdentitySpy.mockResolvedValue({ userId: 'user-1' })
     getDefaultRouteSpy.mockReturnValue({ name: 'settings-users' })
     const guard = createAuthGuard()
-    const result = await guard({ name: 'root', fullPath: '/', path: '/', meta: {}, matched: [{}] } as any, {} as any, next)
+    const result = await guard({ name: 'home', fullPath: '/', path: '/', meta: {}, matched: [{}] } as any, {} as any, next)
 
-    expect(result).toEqual({ name: 'settings-users' })
+    expect(result).toBe(true)
+    expect(saveRedirectSpy).not.toHaveBeenCalled()
   })
 
   it('redirects unknown route without a profile to login', async () => {

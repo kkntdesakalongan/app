@@ -9,6 +9,14 @@ normalizeLegacyHashLocation()
 const router = createRouter({
   history: createWebHistory(),
   routes,
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.hash) {
+      const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      return { el: to.hash, top: 72, behavior: reduced ? 'auto' : 'smooth' }
+    }
+    return { top: 0 }
+  },
 })
 
 router.beforeEach((to) => legacyViewRedirect(to) ?? true)

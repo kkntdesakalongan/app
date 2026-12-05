@@ -91,7 +91,11 @@ export const gisDatasets = [
   { code: "area-terdampak", name: "Area Terdampak", layers: ["area-terdampak"] },
   { code: "persil-tanah", name: "Persil Tanah", layers: ["persil-tanah"] },
   { code: "jalur-evakuasi", name: "Jalur Evakuasi", layers: ["jalur-evakuasi"] },
-  ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets, ...intersectionDatasets, ...progeoDatasets].map(({ code, name }) => ({ code, name, layers: [code] as const })),
+  ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets, ...intersectionDatasets, ...progeoDatasets].map((dataset) => ({
+    code: dataset.code,
+    name: dataset.name,
+    layers: dataset.code === "dusun-demografi" ? (["dusun-demografi", "batas-dusun"] as const) : ([dataset.code] as const),
+  })),
 ] as const;
 export const evacuationKinds = ["longsor-tes", "tes-tea", "tes", "tea"] as const;
 const evacuationProperties = z.object({

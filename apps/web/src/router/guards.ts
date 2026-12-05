@@ -20,19 +20,14 @@ export function createPermissionGuard(access?: AccessAdapter): NavigationGuard {
 
 export function createAuthGuard(): NavigationGuard {
   return async (to) => {
-    const isHome = to.path === '/'
-    const needsIdentity = isHome || to.name === 'auth-login' || Boolean(to.meta.requiresAuth)
+    const needsIdentity = to.name === 'auth-login' || Boolean(to.meta.requiresAuth)
     if (!needsIdentity) return true
 
     let authenticated = false
     try {
       authenticated = Boolean(await loadIdentity())
     } catch (_) {
-      return isHome ? { name: 'map' } : true
-    }
-
-    if (isHome) {
-      return (authenticated ? getDefaultAuthenticatedRouteLocation() : null) ?? { name: 'map' }
+      return true
     }
 
     if (authenticated && to.name === 'auth-login') {

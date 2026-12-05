@@ -3,6 +3,7 @@ import type { PathOptions } from 'leaflet'
 import {
   evacuationKinds,
   evacuationSupportingDatasets,
+  isGisTileDataset,
   isProgeoDataset,
   landUseLegend,
   progeoDatasets,
@@ -58,7 +59,8 @@ export function gisPane(id: string) {
   return 'gis-polygons'
 }
 
-export function gisLegend(id: string): { label: string; color: string; symbol?: 'line' | 'point' }[] {
+export function gisLegend(id: string): { label: string; color: string; symbol?: 'line' | 'point' | 'outline'; dashed?: boolean }[] {
+  if (id === 'batas-dusun') return [{ label: 'Batas Dusun', color: '#9a3412', symbol: 'outline', dashed: true }]
   if (id === 'jalur-evakuasi') return Object.values(evacuationStyles)
   if (id === 'bahaya' || vulnerabilityDatasets.some(({ code }) => code === id)) return hazardLegend
   if (id === 'penggunaan-lahan') return landUseLegend
@@ -66,11 +68,20 @@ export function gisLegend(id: string): { label: string; color: string; symbol?: 
   const progeo = progeoDatasets.find(({ code }) => code === id)
   if (progeo) return [{ label: progeo.name, color: progeoColors[progeo.code], symbol: progeo.geometry === 'point' ? 'point' : undefined }]
   const supporting = evacuationSupportingDatasets.find(({ code }) => code === id)
-  if (supporting) return [{ label: supporting.name, color: supportingColors[supporting.code], symbol: supporting.geometry === 'polygon' ? undefined : supporting.geometry }]
+  if (supporting) {
+    return [
+      {
+        label: supporting.name,
+        color: supportingColors[supporting.code],
+        symbol: supporting.code === 'batas-administrasi' ? 'outline' : supporting.geometry,
+      },
+    ]
+  }
   return [
     {
       label: id === 'area-longsor' ? 'Area longsor' : id === 'area-terdampak' ? 'Area terdampak' : 'Batas persil',
       color: id === 'area-longsor' ? '#c2410c' : id === 'area-terdampak' ? '#be123c' : '#475569',
+      symbol: id === 'persil-tanah' ? 'outline' : undefined,
     },
   ]
 }
@@ -93,6 +104,102 @@ export function gisStyle(id: string, feature?: Feature): PathOptions {
     entry = populationLegend[typeof value !== 'number' ? 5 : value === 0 ? 0 : value <= 10 ? 1 : value <= 100 ? 2 : value <= 1000 ? 3 : 4]
   }
   if (entry.symbol === 'point') return { color: '#fff', weight: 2, fillColor: entry.color, fillOpacity: 1 }
-  const outline = id === 'persil-tanah' || id === 'batas-administrasi'
+  if (id === 'batas-dusun') return { color: entry.color, weight: 2, opacity: 0.92, dashArray: '6 4', fillOpacity: 0 }
+  const outline = entry.symbol === 'outline'
   return { color: entry.color, weight: outline ? 1 : 2, fillOpacity: outline ? 0 : isProgeoDataset(id) ? 0.2 : 0.4 }
+}
+
+export interface GisLayerPreview {
+  kind: 'point' | 'line' | 'polygon' | 'outline' | 'scale' | 'raster'
+  colors: readonly string[]
+  dashed?: boolean
+}
+
+export function gisLayerPreview(id: string): GisLayerPreview {
+  if (isGisTileDataset(id)) {
+    return {
+      kind: 'raster',
+      colors: [landUseLegend[2]!.color, landUseLegend[8]!.color, landUseLegend[6]!.color, landUseLegend[12]!.color],
+    }
+  }
+  if (id === 'jalur-evakuasi') {
+    return {
+      kind: 'line',
+      colors: [evacuationStyles['longsor-tes'].color, evacuationStyles['tes-tea'].color],
+    }
+  }
+  if (id === 'penggunaan-lahan') {
+    return {
+      kind: 'scale',
+      colors: [landUseLegend[2]!.color, landUseLegend[8]!.color, landUseLegend[6]!.color, landUseLegend[12]!.color],
+    }
+  }
+  if (id === 'estimasi-penduduk') {
+    return {
+      kind: 'scale',
+      colors: populationLegend.slice(0, 5).map((entry) => entry.color),
+    }
+  }
+  const entries = gisLegend(id)
+  if (entries === hazardLegend) {
+    return {
+      kind: 'scale',
+      colors: hazardLegend.slice(0, 3).map((entry) => entry.color),
+    }
+  }
+  if (entries[0]!.symbol === 'outline') {
+    return { kind: 'outline', colors: [entries[0]!.color], dashed: entries[0]!.dashed }
+  }
+  if (entries[0]!.symbol === 'point') {
+    return { kind: 'point', colors: [entries[0]!.color] }
+  }
+  if (entries[0]!.symbol === 'line') {
+    return { kind: 'line', colors: [entries[0]!.color] }
+  }
+  return { kind: 'polygon', colors: [entries[0]!.color] }
+}
+
+export function gisLayerPreviewPresentation(id: string) {
+  const preview = gisLayerPreview(id)
+  if (preview.kind === 'scale') {
+    return {
+      kind: preview.kind,
+      colors: preview.colors,
+      className: 'h-3 w-4 rounded-sm border border-outline/40',
+      style: { background: `linear-gradient(90deg, ${preview.colors.join(', ')})` },
+    }
+  }
+  if (preview.kind === 'line') {
+    return {
+      kind: preview.kind,
+      colors: preview.colors,
+      className: 'h-1 w-4 rounded-full',
+      style: preview.colors.length > 1 ? { background: `linear-gradient(90deg, ${preview.colors[0]} 0 50%, ${preview.colors[1]} 50% 100%)` } : { backgroundColor: preview.colors[0] },
+    }
+  }
+  if (preview.kind === 'outline') {
+    return {
+      kind: preview.kind,
+      colors: preview.colors,
+      className: preview.dashed ? 'h-3 w-4 rounded-sm border-2 border-dashed' : 'h-3 w-4 rounded-sm border-2',
+      style: { backgroundColor: 'transparent', borderColor: preview.colors[0] },
+    }
+  }
+  if (preview.kind === 'point') {
+    return {
+      kind: preview.kind,
+      colors: preview.colors,
+      className: 'size-3 rounded-full border border-white/80 shadow-sm',
+      style: { backgroundColor: preview.colors[0] },
+    }
+  }
+  if (preview.kind === 'raster') {
+    return { kind: preview.kind, colors: preview.colors, className: '', style: {} }
+  }
+  return {
+    kind: preview.kind,
+    colors: preview.colors,
+    className: 'h-3 w-4 rounded-sm border',
+    style: { backgroundColor: `${preview.colors[0]}55`, borderColor: preview.colors[0] },
+  }
 }

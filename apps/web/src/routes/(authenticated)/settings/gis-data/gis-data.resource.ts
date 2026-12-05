@@ -4,7 +4,7 @@ import { appDisplayPresets } from '@/configs/display-presets'
 import { z } from 'zod/v4'
 import { toast } from 'vue-sonner'
 import GisSourceInput from '@/components/maps/GisSourceInput.vue'
-import { gisLayers } from '@/components/maps/useGisLayers'
+import { gisLayers } from '@/components/maps/gisCatalog'
 import { actions, uploadGisSource } from './gis-data.actions'
 const labels = { name: 'Dataset', layers: 'Lapisan', filename: 'Berkas', featureCount: 'Jumlah fitur', updatedAt: 'Diubah pada', available: 'Status' }
 const status = { read: (record: { available: boolean }) => (record.available ? 'Tersedia' : 'Belum diunggah') }

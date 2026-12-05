@@ -5,9 +5,16 @@ import { routes } from 'vue-router/auto-routes'
 const router = createRouter({ history: createMemoryHistory(), routes })
 
 describe('mechanical file routes', () => {
-  it('marks generated authenticated routes and leaves public routes unmarked', () => {
+  it('marks generated authenticated routes and leaves public portal and auth routes unmarked', () => {
     expect(router.resolve('/dashboard').meta.requiresAuth).toBe(true)
     expect(router.resolve('/settings/users').meta.requiresAuth).toBe(true)
+    expect(router.resolve('/').name).toBe('home')
+    expect(router.resolve('/').meta.requiresAuth).not.toBe(true)
+    expect(router.resolve('/map').name).toBe('map')
+    expect(router.resolve('/map').meta.requiresAuth).not.toBe(true)
+    expect(router.resolve('/map').meta.fullBleed).toBe(true)
+    expect(router.resolve('/create-report').name).toBe('create-report')
+    expect(router.resolve('/create-report').meta.requiresAuth).not.toBe(true)
     expect(router.resolve('/auth/login').meta.requiresAuth).not.toBe(true)
   })
 

@@ -16,7 +16,7 @@ vi.mock('vue-router', () => ({
   useRouter: () => mocks.router,
 }))
 
-vi.mock('@/assets/corporate/common/Logo.vue', () => ({ default: { name: 'Logo' } }))
+vi.mock('@/components/branding/BrandLockup.vue', () => ({ default: { name: 'BrandLockup' } }))
 vi.mock('@southneuhof/loom/components/base/Card.vue', () => ({ default: { name: 'Card' } }))
 vi.mock('@southneuhof/loom/components/base/Toast.vue', () => ({ default: { name: 'Toast' } }))
 vi.mock('@southneuhof/loom/components/base/Button.vue', () => ({ default: { name: 'Button' } }))
@@ -70,7 +70,7 @@ function mountLogin() {
   return mount(Login, {
     global: {
       stubs: {
-        Logo: visualStub('Logo'),
+        BrandLockup: visualStub('BrandLockup'),
         Card: visualStub('Card'),
         Toast: visualStub('Toast'),
         Button: buttonStub,

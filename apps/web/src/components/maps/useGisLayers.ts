@@ -1,23 +1,23 @@
 import { onMounted, ref, shallowRef } from 'vue'
 import { z } from 'zod/v4'
 import { PMTiles } from 'pmtiles'
-import { gisDatasets, gisFeatureCollectionSchema, isGisTileDataset } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+import { gisFeatureCollectionSchema, isGisTileDataset } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
 import { apiUrl } from '@/framework/rpc'
+import { gisLayers } from './gisCatalog'
 import { readGisTileArchive, type GisOverlay } from './gisRasterTiles'
+
 const recordSchema = z.object({ code: z.string(), name: z.string(), layers: z.array(z.string()), available: z.boolean() })
-const layerLabels: Record<string, string> = {
-  'penggunaan-lahan': 'Penggunaan Lahan',
-  'estimasi-penduduk': 'Estimasi Penduduk',
-}
-export const gisLayers = gisDatasets.flatMap((dataset) => dataset.layers.map((id) => ({ id, label: layerLabels[id] ?? dataset.name, code: dataset.code })))
+
 export function useGisLayers() {
   const available = ref<string[]>([])
   const selected = ref<string[]>([])
   const datasets = shallowRef<Record<string, GisOverlay>>({})
+  const ready = ref(false)
   const loading = ref(false)
   const error = ref('')
   const loadingCodes = ref<string[]>([])
   const pending = new Map<string, Promise<void>>()
+
   async function refresh() {
     loading.value = true
     error.value = ''
@@ -27,12 +27,14 @@ export function useGisLayers() {
       const payload: unknown = await response.json()
       const records = z.object({ data: z.array(recordSchema) }).parse(payload).data
       available.value = records.filter((record) => record.available).map((record) => record.code)
+      ready.value = true
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Lapisan tidak dapat dimuat.'
     } finally {
       loading.value = false
     }
   }
+
   async function load(code: string) {
     const existing = pending.get(code)
     if (existing) return existing
@@ -57,20 +59,45 @@ export function useGisLayers() {
       loadingCodes.value = loadingCodes.value.filter((value) => value !== code)
     }
   }
-  async function toggle(id: string, code: string) {
-    if (selected.value.includes(id)) {
-      selected.value = selected.value.filter((value) => value !== id)
+
+  async function setLayersActive(entries: readonly { id: string; code: string }[], active: boolean) {
+    if (!entries.length) return
+    const targetIds = new Set(entries.map((entry) => entry.id))
+    if (!active) {
+      selected.value = selected.value.filter((id) => !targetIds.has(id))
       return
     }
-    selected.value = [...selected.value, id]
+    const nextSelected = [...selected.value]
+    for (const id of targetIds) {
+      if (!nextSelected.includes(id)) nextSelected.push(id)
+    }
+    selected.value = nextSelected
     error.value = ''
-    try {
-      if (!datasets.value[code]) await load(code)
-    } catch (cause) {
-      selected.value = selected.value.filter((value) => !gisLayers.some((layer) => layer.id === value && layer.code === code))
-      error.value = cause instanceof Error ? cause.message : 'Lapisan tidak dapat dimuat.'
+    const codesToLoad = [...new Set(entries.map((entry) => entry.code))].filter((code) => !datasets.value[code])
+    if (!codesToLoad.length) return
+    const results = await Promise.allSettled(codesToLoad.map((code) => load(code)))
+    const failedCodes = new Set<string>()
+    let firstError: unknown
+    results.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        failedCodes.add(codesToLoad[index]!)
+        firstError ??= result.reason
+      }
+    })
+    if (failedCodes.size) {
+      selected.value = selected.value.filter((value) => !gisLayers.some((layer) => layer.id === value && failedCodes.has(layer.code)))
+      error.value = firstError instanceof Error ? firstError.message : 'Lapisan tidak dapat dimuat.'
     }
   }
+
+  async function toggle(id: string, code: string) {
+    await setLayersActive([{ id, code }], !selected.value.includes(id))
+  }
+
+  function clearAll() {
+    selected.value = []
+  }
+
   onMounted(refresh)
-  return { available, selected, datasets, loading, loadingCodes, error, refresh, toggle }
+  return { available, selected, datasets, ready, loading, loadingCodes, error, refresh, toggle, setLayersActive, clearAll }
 }
