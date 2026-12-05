@@ -106,7 +106,7 @@ watch(query, () => {
                 type="button"
                 variant="text"
                 v-bind="{ id: `${listId}-${index}`, role: 'option', tabindex: -1, 'aria-selected': active === index }"
-                class="h-auto min-h-10 w-full justify-start rounded-xl px-3 py-1 text-left [&>span:nth-child(2)]:min-w-0"
+                class="h-auto min-h-10 w-full justify-start rounded-xl px-4 py-1 text-left [&>span:nth-child(2)]:min-w-0"
                 :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-low text-on-surface'"
                 @mousedown.prevent
                 @click="select(result)"
@@ -141,7 +141,7 @@ watch(query, () => {
             onFocus: () => (open = true),
             onKeydown,
           }"
-          class="map-search-input items-center rounded-full pl-4 pr-12 focus-within:bg-surface-container-high"
+          class="map-search-input items-center rounded-full pl-4 pr-12"
         />
         <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-9 min-w-9 -translate-y-1/2" @click="clearQuery">
           <template #icon><Icon name="close" /></template>
@@ -152,9 +152,25 @@ watch(query, () => {
 </template>
 
 <style scoped>
+.map-search-result-size {
+  @apply bg-surface-container-low;
+}
+.map-drawer-surface {
+  padding-inline: 0;
+}
+.map-search-pill:focus-within {
+  @apply bg-surface-container-high;
+}
+.map-search-card[data-state='open'] + .map-search-pill {
+  border-radius: 0 0 var(--map-drawer-overlap) var(--map-drawer-overlap);
+  box-shadow: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   .map-search-result-size {
     transition: height 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .map-search-pill {
+    transition: border-radius 180ms ease;
   }
 }
 .map-search-options {
