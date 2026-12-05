@@ -599,7 +599,7 @@ onBeforeUnmount(() => {
               </Tooltip>
             </div>
           </div>
-          <MapSearch v-if="publicMap && !layersOpen" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
+          <MapSearch v-if="publicMap" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
         </div>
         <Card
           ref="legendCard"
