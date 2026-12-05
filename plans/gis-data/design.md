@@ -33,6 +33,7 @@ upload metadata. Seeds insert missing records and preserve uploaded data.
 | kerentanan-fisik, fasilitas-kesehatan, fasilitas-umum, fasilitas-pendidikan, rumah | Kerentanan Fisik, Fasilitas Kesehatan, Fasilitas Umum, Fasilitas Pendidikan, Rumah |
 | kerentanan-lingkungan, kelas-hutan, kelas-semak | Kerentanan Lingkungan, Kelas Hutan, Kelas Semak |
 | rambu-jalur-evakuasi, rambu-peringatan, titik-longsor, jaringan-jalan, masjid, batas-administrasi | Rambu Jalur Evakuasi, Rambu Peringatan, Titik Longsor, Jaringan Jalan, Masjid, Batas Administrasi |
+| dusun-demografi | Demografi Dusun, Batas Dusun |
 
 All records start without a file. Settings provides list, detail, and update.
 There are no create or delete operations. Existing role permissions govern
@@ -127,6 +128,10 @@ Prove that a failed replacement preserves the active archive.
 Add Demografi Dusun, Komoditas Buah Dusun, Posyandu, and Puskesmas as separate
 overlays. Accept the supplied GeoJSON in Settings > Data GIS. Reproject the
 declared EPSG:32749 geometry to WGS84 before preview and storage.
+
+Batas Dusun uses the Demografi Dusun polygons. It has its own layer control.
+Show dashed outlines, dusun names at zoom 13 and above, and the name and RW
+in the popup when Batas Dusun is the only dusun layer selected.
 
 Show the source attributes when a visitor selects a feature. When both dusun
 overlays are visible, match the record ID and dusun name in the popup so one

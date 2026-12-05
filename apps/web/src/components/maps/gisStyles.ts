@@ -58,7 +58,8 @@ export function gisPane(id: string) {
   return 'gis-polygons'
 }
 
-export function gisLegend(id: string): { label: string; color: string; symbol?: 'line' | 'point' }[] {
+export function gisLegend(id: string): { label: string; color: string; symbol?: 'line' | 'point' | 'outline' }[] {
+  if (id === 'batas-dusun') return [{ label: 'Batas Dusun', color: '#9a3412', symbol: 'outline' }]
   if (id === 'jalur-evakuasi') return Object.values(evacuationStyles)
   if (id === 'bahaya' || vulnerabilityDatasets.some(({ code }) => code === id)) return hazardLegend
   if (id === 'penggunaan-lahan') return landUseLegend
@@ -93,6 +94,7 @@ export function gisStyle(id: string, feature?: Feature): PathOptions {
     entry = populationLegend[typeof value !== 'number' ? 5 : value === 0 ? 0 : value <= 10 ? 1 : value <= 100 ? 2 : value <= 1000 ? 3 : 4]
   }
   if (entry.symbol === 'point') return { color: '#fff', weight: 2, fillColor: entry.color, fillOpacity: 1 }
+  if (entry.symbol === 'outline') return { color: entry.color, weight: 2, dashArray: '6 4', fillOpacity: 0 }
   const outline = id === 'persil-tanah' || id === 'batas-administrasi'
   return { color: entry.color, weight: outline ? 1 : 2, fillOpacity: outline ? 0 : isProgeoDataset(id) ? 0.2 : 0.4 }
 }

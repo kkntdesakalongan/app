@@ -6,6 +6,7 @@ import { apiUrl } from '@/framework/rpc'
 import { readGisTileArchive, type GisOverlay } from './gisRasterTiles'
 const recordSchema = z.object({ code: z.string(), name: z.string(), layers: z.array(z.string()), available: z.boolean() })
 const layerLabels: Record<string, string> = {
+  'batas-dusun': 'Batas Dusun',
   'penggunaan-lahan': 'Penggunaan Lahan',
   'estimasi-penduduk': 'Estimasi Penduduk',
 }

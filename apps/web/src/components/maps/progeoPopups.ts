@@ -85,11 +85,12 @@ function addFruitPhotos(content: HTMLElement, value: unknown) {
   content.append(gallery, credits)
 }
 
-export function progeoPopup(code: ProgeoCode, feature: Feature, companion?: Feature) {
-  const properties = { ...companion?.properties, ...feature.properties }
+export function progeoPopup(code: ProgeoCode | 'batas-dusun', feature: Feature, companion?: Feature) {
+  const properties: Record<string, unknown> =
+    code === 'batas-dusun' ? { 'NAMA DUSUN': feature.properties?.['NAMA DUSUN'], RW: feature.properties?.RW } : { ...companion?.properties, ...feature.properties }
   const content = document.createElement('section')
   const heading = document.createElement('h2')
-  heading.textContent = String(properties['NAMA DUSUN'] ?? properties.Nama ?? code)
+  heading.textContent = String(properties['NAMA DUSUN'] ?? properties.Nama ?? (code === 'batas-dusun' ? 'Batas Dusun' : code))
   heading.className = 'font-semibold'
   const details = document.createElement('dl')
   details.className = 'mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-1'

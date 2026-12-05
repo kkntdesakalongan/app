@@ -150,3 +150,8 @@ shown for each dusun.
 The local browser uploaded all four files. It verified the saved attributes
 and coordinates for all 46 features. A click on a dusun showed both attribute
 tables, a loaded fruit photo, and the photo credits.
+
+Batas Dusun is a separate map control for the existing Demografi Dusun
+polygons. The browser verified 18 dashed outlines, name labels, and the
+name and RW popup. Both controls share one dataset request. With Demografi
+Dusun and Komoditas Buah Dusun selected, the combined popup still works.

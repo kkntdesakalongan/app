@@ -24,6 +24,7 @@ import type { EwsFilters } from './ewsFilters'
 import { kalonganBoundingBox, useEwsStations, type EwsStation } from './useEwsStations'
 import { useCollection, type CollectionLoadContext } from '@southneuhof/loom'
 const kalonganCenter = L.latLng(-7.13528, 110.44667)
+const dusunLabelMinZoom = 13
 const pinSchema = mapPinsSelectSchema.pick({ id: true, name: true, description: true, latitude: true, longitude: true })
 async function loadPins({ signal }: CollectionLoadContext) {
   const response = await rpc.public['map-pins'].$get({}, { init: { signal } })
@@ -167,6 +168,8 @@ function renderGis() {
     }
     const code = definition.code
     const progeo = isProgeoDataset(code)
+    const batasDusun = definition.id === 'batas-dusun'
+    const boundaryPopup = batasDusun && !gis.selected.value.includes('dusun-demografi')
     const companionCode = code === 'dusun-demografi' ? 'dusun-komoditas' : code === 'dusun-komoditas' ? 'dusun-demografi' : undefined
     const companion = companionCode && gis.selected.value.includes(companionCode) ? gis.datasets.value[companionCode] : undefined
     const options: L.GeoJSONOptions & L.PathOptions = {
@@ -178,7 +181,13 @@ function renderGis() {
           pane: 'gis-points',
           radius: feature.properties?.kind === 'tea' ? 9 : 7,
         }),
-      onEachFeature: (feature, featureLayer) =>
+      onEachFeature: (feature, featureLayer) => {
+        const name = feature.properties?.['NAMA DUSUN']
+        if (batasDusun && typeof name === 'string' && name) {
+          const label = document.createElement('span')
+          label.textContent = name
+          featureLayer.bindTooltip(label, { permanent: true, direction: 'center', pane: 'gis-dusun-labels', className: 'batas-dusun-label' })
+        }
         featureLayer.bindPopup(
           () => {
             if (progeo) {
@@ -186,6 +195,7 @@ function renderGis() {
                 companion?.kind === 'geojson'
                   ? companion.data.features.find(({ properties }) => properties?.Id === feature.properties?.Id && properties?.['NAMA DUSUN'] === feature.properties?.['NAMA DUSUN'])
                   : undefined
+              if (boundaryPopup) return related ? progeoPopup('dusun-komoditas', related) : progeoPopup('batas-dusun', feature)
               return progeoPopup(code, feature, related)
             }
             const content = document.createElement('section')
@@ -212,7 +222,8 @@ function renderGis() {
             return content
           },
           progeo ? { maxWidth: 360, maxHeight: 380 } : undefined
-        ),
+        )
+      },
     }
     L.geoJSON(overlay.data, options).addTo(gisGroup)
   }
@@ -361,6 +372,13 @@ onMounted(() => {
   map.createPane('gis-roads').style.zIndex = '405'
   map.createPane('gis-routes').style.zIndex = '410'
   map.createPane('gis-points').style.zIndex = '420'
+  const dusunLabels = map.createPane('gis-dusun-labels')
+  dusunLabels.style.zIndex = '425'
+  const syncDusunLabels = () => {
+    dusunLabels.hidden = locationMap.getZoom() < dusunLabelMinZoom
+  }
+  locationMap.on('zoomend', syncDusunLabels)
+  syncDusunLabels()
   const zoom = L.control.zoom({ position: 'bottomleft' })
   watch(
     mobile,
@@ -494,8 +512,14 @@ onBeforeUnmount(() => {
                     <li v-for="entry in mapGisLegend(layer)" :key="entry.label" class="flex items-center gap-2">
                       <span
                         class="shrink-0 border"
-                        :class="entry.symbol === 'point' ? 'size-3 rounded-full' : entry.symbol === 'line' ? 'h-1 w-5 rounded-full' : 'h-3 w-5 rounded-sm'"
-                        :style="{ backgroundColor: layer.id === 'persil-tanah' || layer.id === 'batas-administrasi' ? 'transparent' : entry.color, borderColor: entry.color }"
+                        :class="[
+                          entry.symbol === 'point' ? 'size-3 rounded-full' : entry.symbol === 'line' ? 'h-1 w-5 rounded-full' : 'h-3 w-5 rounded-sm',
+                          entry.symbol === 'outline' && 'border-dashed',
+                        ]"
+                        :style="{
+                          backgroundColor: entry.symbol === 'outline' || layer.id === 'persil-tanah' || layer.id === 'batas-administrasi' ? 'transparent' : entry.color,
+                          borderColor: entry.color,
+                        }"
                       /><span>{{ entry.label }}</span>
                     </li>
                   </ul>
@@ -721,6 +745,18 @@ onBeforeUnmount(() => {
 </style>
 
 <style>
+.location-map .leaflet-tooltip.batas-dusun-label {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #1c1917;
+  font-weight: 600;
+  padding: 0;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 4px #fff;
+}
+
 .location-map .leaflet-ews-ranges-pane {
   opacity: 0.18;
 }
