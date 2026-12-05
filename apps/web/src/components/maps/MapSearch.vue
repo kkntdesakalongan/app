@@ -15,7 +15,6 @@ export type MapSearchItem = {
 }
 
 const props = defineProps<{ items: MapSearchItem[]; loading: boolean }>()
-const emit = defineEmits<{ openResults: [] }>()
 const query = ref('')
 const open = ref(false)
 const active = ref(-1)
@@ -88,9 +87,6 @@ watch(results, () => {
 })
 watch(query, () => {
   open.value = true
-})
-watch(expanded, (isExpanded) => {
-  if (isExpanded) emit('openResults')
 })
 </script>
 

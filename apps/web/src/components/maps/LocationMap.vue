@@ -46,7 +46,7 @@ const layersAnchor = ref<HTMLElement>()
 const MotionPath = motion.path
 const reducedMotion = useReducedMotion()
 const layersIconTransition = computed<$Transition>(() => (reducedMotion.value ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 38, mass: 0.85 }))
-const legendOpen = ref(!mobile.value)
+const legendOpen = ref(!publicMap && !mobile.value)
 const legendCard = ref<InstanceType<typeof Card>>()
 const host = ref<HTMLElement>()
 const toolbar = ref<HTMLElement>()
@@ -93,7 +93,7 @@ onClickOutside(legendCard, () => {
 })
 watch(mobile, (isMobile) => {
   layersOpen.value = false
-  legendOpen.value = !isMobile
+  legendOpen.value = !publicMap && !isMobile
 })
 async function closeLayers() {
   layersOpen.value = false
@@ -565,7 +565,7 @@ onBeforeUnmount(() => {
         class="map-controls absolute flex items-end gap-2"
         :style="publicMap ? { '--map-keyboard-offset': `${mobilePublic ? keyboardOffset : 0}px`, '--map-toolbar-height': `${toolbarHeight}px` } : undefined"
       >
-        <div class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden" :class="{ invisible: publicMap && layersOpen }">
+        <div v-show="!publicMap || (!layersOpen && !legendOpen)" class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
           <div v-if="showLocationAction || mapError || retryingMap" class="map-helpers flex items-center justify-end gap-2" :inert="layersOpen">
             <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
               <Button
@@ -601,16 +601,9 @@ onBeforeUnmount(() => {
               </Tooltip>
             </div>
           </div>
-          <MapSearch v-if="publicMap && !layersOpen" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @open-results="legendOpen = false" />
+          <MapSearch v-if="publicMap" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" />
         </div>
-        <Card
-          ref="legendCard"
-          variant="elevated"
-          color="surfaceContainer"
-          v-bind="{ inert: layersOpen }"
-          class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none"
-          :class="{ 'overflow-visible': publicMap }"
-        >
+        <Card ref="legendCard" variant="elevated" color="surfaceContainer" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none">
           <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
             <CollapsibleTrigger
               class="map-legend-trigger group flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]"
@@ -1029,26 +1022,6 @@ onBeforeUnmount(() => {
 }
 .public-map-viewport .location-map {
   --map-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
-}
-.public-map-viewport .map-controls {
-  --map-legend-offset: calc(2 * (var(--map-control-size) + 0.5rem));
-}
-.public-map-viewport .map-controls:has(.map-helpers) {
-  --map-legend-offset: calc(3 * (var(--map-control-size) + 0.5rem));
-}
-.public-map-viewport .map-secondary-controls {
-  z-index: 501;
-}
-.public-map-viewport .map-legend-trigger {
-  @apply rounded-xl;
-}
-.public-map-viewport .legend-content {
-  @apply absolute inset-x-0 rounded-xl bg-surface-container shadow-lg;
-  bottom: var(--map-legend-offset);
-}
-.public-map-viewport .legend-items {
-  max-height: clamp(3rem, calc(100dvh - var(--map-toolbar-height) - var(--map-controls-bottom) - var(--map-keyboard-offset, 0px) - var(--map-legend-offset) - 0.5rem), 26rem);
-  border-bottom: 0;
 }
 .map-attribution .leaflet-control-attribution {
   @apply rounded-full bg-surface-container-low px-2 text-xs leading-5 text-on-surface-variant;
