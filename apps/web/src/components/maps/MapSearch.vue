@@ -160,10 +160,6 @@ watch(query, () => {
 .map-drawer-surface {
   padding: 0;
 }
-.map-search-card,
-.map-search-card:not([hidden]) + .map-search-pill {
-  box-shadow: none;
-}
 @media (prefers-reduced-motion: no-preference) {
   .map-search-result-size {
     transition: height 180ms cubic-bezier(0.22, 1, 0.36, 1);
