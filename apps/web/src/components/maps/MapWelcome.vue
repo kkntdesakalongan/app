@@ -2,10 +2,12 @@
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { RouterLink } from 'vue-router'
 import Button from '@southneuhof/loom/components/base/Button.vue'
+import { useTemplateRef } from 'vue'
 import logo from '@/assets/corporate/assets/app-logo.svg'
 
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ closed: [] }>()
+const welcomeCopy = useTemplateRef<HTMLDivElement>('welcomeCopy')
 </script>
 
 <template>
@@ -15,10 +17,11 @@ const emit = defineEmits<{ closed: [] }>()
       <DialogContent
         class="map-welcome fixed inset-0 z-[1000] m-auto h-fit w-full max-w-xl overflow-y-auto text-center text-white outline-none"
         v-bind="{ 'aria-modal': 'true', lang: 'id' }"
+        @open-auto-focus.prevent="welcomeCopy?.focus({ preventScroll: true })"
         @close-auto-focus.prevent="emit('closed')"
       >
         <img :src="logo" alt="" width="128" height="128" class="map-welcome-logo mx-auto brightness-0 invert" />
-        <div class="map-welcome-copy">
+        <div ref="welcomeCopy" tabindex="-1" class="map-welcome-copy outline-none">
           <DialogTitle class="mb-2 mt-6 text-4xl font-semibold tracking-tight sm:text-5xl">Kalongan WebGIS</DialogTitle>
           <DialogDescription class="text-base leading-relaxed">Informasi wilayah dan risiko bencana di Desa Kalongan.</DialogDescription>
         </div>

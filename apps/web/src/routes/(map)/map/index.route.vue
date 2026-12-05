@@ -7,7 +7,7 @@ import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import LocationMap from '@/components/maps/LocationMap.vue'
 import MapWelcome from '@/components/maps/MapWelcome.vue'
 import { identityStatus, loadIdentity } from '@/framework/identity'
-import villageLogo from '@/assets/branding/logo-desa-kalongan.png'
+import logo from '@/assets/corporate/assets/app-logo.svg'
 
 definePage({ meta: { fullBleed: true } })
 
@@ -34,7 +34,7 @@ function focusMapHeading() {
 <template>
   <LocationMap public-map>
     <h1 ref="mapHeading" tabindex="-1" class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
-      <img :src="villageLogo" alt="Desa Kalongan" class="size-12 object-contain" width="48" height="48" />
+      <img :src="logo" alt="Kalongan WebGIS" class="map-header-logo size-12 object-contain brightness-0 dark:invert" width="48" height="48" />
     </h1>
     <template #actions>
       <RouterLink :to="accessAction.to" custom v-slot="{ href, navigate }">
