@@ -40,7 +40,6 @@ const { stations, state: ewsState, errorMessage: ewsError, retry: retryEws } = u
 const detectionFillId = useId()
 const deferCleanup = inject(routeLeaveCleanup, (cleanup) => cleanup())
 const mobile = useBreakpoints(breakpointsTailwind).smaller('lg')
-const mobilePublic = computed(() => publicMap && mobile.value)
 const layersOpen = ref(false)
 const layersAnchor = ref<HTMLElement>()
 const MotionPath = motion.path
@@ -50,7 +49,7 @@ const legendOpen = ref(!mobile.value)
 const legendCard = ref<InstanceType<typeof Card>>()
 const host = ref<HTMLElement>()
 const toolbar = ref<HTMLElement>()
-const mobileAttribution = ref<HTMLElement>()
+const attribution = ref<HTMLElement>()
 const keyboardOffset = ref(0)
 const pinSearch = shallowRef<MapSearchItem[]>([])
 const stationSearch = shallowRef<MapSearchItem[]>([])
@@ -260,7 +259,7 @@ function renderGis() {
             const popup = featureLayer.getPopup()
             if (popup && toolbar.value) {
               popup.options.autoPanPaddingTopLeft = L.point(12, toolbar.value.offsetHeight + 24)
-              popup.options.autoPanPaddingBottomRight = L.point(12, mobilePublic.value ? 116 : 52)
+              popup.options.autoPanPaddingBottomRight = L.point(12, publicMap ? 100 : 52)
             }
             if (progeo) {
               const related =
@@ -487,15 +486,8 @@ onMounted(() => {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map)
   if (publicMap) {
-    const attribution = locationMap.attributionControl?.getContainer()
-    const desktopAttribution = attribution?.parentElement
-    watch(
-      mobilePublic,
-      (isMobile) => {
-        if (attribution) (isMobile ? mobileAttribution.value : desktopAttribution)?.append(attribution)
-      },
-      { immediate: true }
-    )
+    const attributionControl = locationMap.attributionControl?.getContainer()
+    if (attributionControl) attribution.value?.append(attributionControl)
     const viewport = window.visualViewport
     if (viewport) {
       useEventListener(viewport, ['resize', 'scroll'], () => {
@@ -528,7 +520,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="location-map absolute inset-0 isolate" :class="{ 'map-public-mobile': mobilePublic }">
+  <div class="location-map absolute inset-0 isolate">
     <svg width="0" height="0" aria-hidden="true" class="pointer-events-none absolute text-info">
       <defs>
         <radialGradient :id="detectionFillId">
@@ -544,7 +536,7 @@ onBeforeUnmount(() => {
         <div />
         <div />
       </div>
-      <div class="map-toolbar-row relative flex flex-wrap items-center justify-between gap-3">
+      <div class="relative flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-1">
           <slot />
           <Button
@@ -560,14 +552,14 @@ onBeforeUnmount(() => {
             <template #icon><Icon name="error-warning" /></template>
           </Button>
         </div>
-        <div class="map-toolbar-actions ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
           <slot name="actions" />
         </div>
       </div>
-      <div v-if="publicMap" ref="mobileAttribution" class="map-mobile-attribution relative mt-2 flex justify-end empty:hidden lg:hidden" />
+      <div v-if="publicMap" ref="attribution" class="map-attribution relative mt-2 flex justify-end empty:hidden" />
     </div>
     <DialogRoot v-model:open="layersOpen" :modal="false">
-      <div class="map-controls absolute flex items-end gap-2" :style="mobilePublic ? { '--map-keyboard-offset': `${keyboardOffset}px` } : undefined">
+      <div class="map-controls absolute flex items-end gap-2" :style="publicMap ? { '--map-keyboard-offset': `${keyboardOffset}px` } : undefined">
         <div class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
           <div v-if="showLocationAction || mapError || retryingMap" class="map-helpers flex items-center justify-end gap-2" :inert="layersOpen">
             <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
@@ -604,9 +596,16 @@ onBeforeUnmount(() => {
               </Tooltip>
             </div>
           </div>
-          <MapSearch v-if="mobilePublic && !legendOpen && !layersOpen" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" />
+          <MapSearch v-if="publicMap && !layersOpen" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="legendOpen = false" />
         </div>
-        <Card ref="legendCard" variant="elevated" color="surfaceContainer" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none">
+        <Card
+          ref="legendCard"
+          variant="elevated"
+          color="surfaceContainer"
+          v-bind="{ inert: layersOpen }"
+          class="map-legend-card relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none"
+          :class="{ 'overflow-visible': publicMap }"
+        >
           <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
             <CollapsibleTrigger
               class="map-legend-trigger group flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]"
@@ -743,30 +742,8 @@ onBeforeUnmount(() => {
 .map-secondary-controls {
   bottom: calc(var(--map-control-size) + 0.5rem);
 }
-.map-public-mobile .map-controls {
-  --map-control-size: 3rem;
-}
 .map-controls:has(.map-search-card) .map-helpers {
   visibility: hidden;
-}
-.map-public-mobile .map-legend-trigger {
-  @apply text-sm;
-}
-.map-public-mobile :deep(.gis-layer-list button) {
-  min-height: var(--map-control-size);
-  scroll-margin-top: var(--map-control-size);
-}
-.map-public-mobile :deep(.gis-layer-grid button) {
-  min-height: 4.75rem;
-}
-.map-public-mobile .map-location-warning {
-  @apply size-12 min-w-12;
-}
-@media (max-width: 379px) {
-  .map-public-mobile .map-toolbar-row,
-  .map-public-mobile .map-toolbar-actions {
-    column-gap: 0.25rem;
-  }
 }
 .map-layers {
   --map-layers-width: min(var(--map-layers-max-width, 100cqw), calc(100cqw - var(--map-controls-left) - var(--map-controls-right)));
@@ -1023,28 +1000,31 @@ onBeforeUnmount(() => {
   @apply block rounded-lg focus-visible:outline focus-visible:outline-primary;
 }
 .public-map-viewport .location-map {
-  --map-mobile-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);
+  --map-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
 }
-.public-map-viewport .location-map.map-public-mobile {
-  --map-mobile-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+.public-map-viewport .map-secondary-controls {
+  z-index: 499;
 }
-.map-mobile-attribution .leaflet-control-attribution {
+.public-map-viewport .map-legend-trigger {
+  @apply rounded-xl;
+}
+.public-map-viewport .map-legend-card:has(.legend-content:not([hidden])),
+.public-map-viewport .map-legend-card:has(.legend-content:not([hidden])) .map-legend-trigger {
+  @apply rounded-t-none;
+}
+.public-map-viewport .legend-content {
+  @apply absolute inset-x-0 bottom-full rounded-t-xl bg-surface-container;
+}
+.map-attribution .leaflet-control-attribution {
   @apply rounded-full bg-surface-container-low px-2 text-xs leading-5 text-on-surface-variant;
   float: none;
   margin: 0;
 }
-.map-mobile-attribution .leaflet-control-attribution a {
+.map-attribution .leaflet-control-attribution a {
   @apply text-on-surface-variant underline-offset-2 hover:underline;
-}
-.map-public-mobile .gis-popup a.leaflet-popup-close-button {
-  @apply size-11;
 }
 .public-map-viewport .map-toolbar {
   padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
-  padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
-  padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
-}
-.public-map-viewport .map-public-mobile .map-toolbar {
   padding-left: max(1rem, env(safe-area-inset-left, 0px));
   padding-right: max(1rem, env(safe-area-inset-right, 0px));
 }

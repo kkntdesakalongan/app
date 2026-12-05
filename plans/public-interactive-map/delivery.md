@@ -212,9 +212,10 @@ request clears the affected selections so the user can select them again.
 The web type check, focused lint, and production build passed. Browser proof of
 concurrent loading remains unverified: the local preview could not reach its API.
 
-## Mobile map toolbar and search
+## Public map toolbar and search
 
 Chromium checked the three toolbar rows at 320 and 390 px. Selecting Glepung
 with the keyboard opened its dusun popup. Tapping Puskesmas enabled its layer
-and made the facility searchable. The 1440 px comparison matched the previous
-desktop header, attribution placement, and closed toolbar dimensions.
+and made the facility searchable. At 320, 390, 1024, and 1440 px, Chromium
+verified that the Legend drawer is attached to its button and overlaps the
+stationary search field while leaving its right end visible.

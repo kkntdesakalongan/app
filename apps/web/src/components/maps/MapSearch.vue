@@ -101,7 +101,7 @@ watch(query, () => {
             type="button"
             variant="text"
             v-bind="{ id: `${listId}-${index}`, role: 'option', tabindex: -1, 'aria-selected': active === index }"
-            class="h-auto min-h-12 w-full justify-start rounded-xl px-3 py-2 text-left [&>span:nth-child(2)]:min-w-0"
+            class="h-auto min-h-10 w-full justify-start rounded-xl px-3 py-1 text-left [&>span:nth-child(2)]:min-w-0"
             :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface'"
             @mousedown.prevent
             @click="select(result)"
@@ -137,7 +137,7 @@ watch(query, () => {
         }"
         class="map-search-input items-center rounded-full pl-4 pr-12 outline-none focus-within:outline focus-within:outline-2 focus-within:outline-primary"
       />
-      <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-11 min-w-11 -translate-y-1/2" @click="clearQuery">
+      <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-9 min-w-9 -translate-y-1/2" @click="clearQuery">
         <template #icon><Icon name="close" /></template>
       </Button>
     </div>
