@@ -118,7 +118,7 @@ watch(query, () => {
                 </span>
               </Button>
             </div>
-            <p v-if="!results.length" role="status" class="px-3 py-3 text-sm text-on-surface-variant">
+            <p v-if="!results.length" role="status" class="map-search-empty px-3 pt-3 text-sm text-on-surface-variant">
               {{ loading ? 'Memuat data peta…' : 'Tidak ada hasil.' }}
             </p>
           </div>
@@ -156,7 +156,7 @@ watch(query, () => {
   @apply bg-surface-container-low;
 }
 .map-drawer-surface {
-  padding-inline: 0;
+  padding: 0;
 }
 .map-search-pill:focus-within {
   @apply bg-surface-container-high;
@@ -164,6 +164,11 @@ watch(query, () => {
 .map-search-card[data-state='open'] + .map-search-pill {
   border-radius: 0 0 var(--map-drawer-overlap) var(--map-drawer-overlap);
   box-shadow: none;
+}
+.map-search-card[data-state='open'] + .map-search-pill::before {
+  @apply pointer-events-none absolute inset-x-0 bg-surface-container-low content-[''];
+  bottom: 100%;
+  height: 0.5rem;
 }
 @media (prefers-reduced-motion: no-preference) {
   .map-search-result-size {
@@ -176,7 +181,10 @@ watch(query, () => {
 .map-search-options {
   @apply bg-surface-container-low;
   max-height: clamp(3rem, calc(100dvh - var(--map-keyboard-offset, 0px) - 15rem), 16rem);
-  border-radius: calc(var(--map-drawer-overlap) - 0.375rem) calc(var(--map-drawer-overlap) - 0.375rem) 0 0;
+}
+.map-search-options:not(:empty),
+.map-search-empty {
+  padding-bottom: var(--map-drawer-overlap);
 }
 .map-search-input {
   height: var(--map-control-size);
