@@ -4,7 +4,7 @@ import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, DialogContent,
 import Button from '@southneuhof/loom/components/base/Button.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import Tooltip from '@southneuhof/loom/components/base/Tooltip.vue'
-import { breakpointsTailwind, onClickOutside, useBreakpoints, useEventListener, usePermission, useSupported } from '@vueuse/core'
+import { breakpointsTailwind, onClickOutside, useBreakpoints, useElementSize, useEventListener, usePermission, useSupported } from '@vueuse/core'
 import { computed, inject, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { motion, useReducedMotion, type $Transition } from 'motion-v'
 import { directive as vTippy } from 'vue-tippy'
@@ -50,7 +50,11 @@ const legendOpen = ref(!mobile.value)
 const legendCard = ref<InstanceType<typeof Card>>()
 const host = ref<HTMLElement>()
 const toolbar = ref<HTMLElement>()
-const mobileAttribution = ref<HTMLElement>()
+const attribution = ref<HTMLElement>()
+const controls = ref<HTMLElement>()
+const secondaryControls = ref<HTMLElement>()
+const { height: toolbarHeight } = useElementSize(toolbar)
+const { height: controlsHeight } = useElementSize(controls)
 const keyboardOffset = ref(0)
 const pinSearch = shallowRef<MapSearchItem[]>([])
 const stationSearch = shallowRef<MapSearchItem[]>([])
@@ -87,9 +91,13 @@ const locationWarning = computed(() => {
   if (locationState.value === 'error') return 'Lokasi tidak dapat ditemukan. Periksa layanan lokasi perangkat, lalu muat ulang halaman.'
   return ''
 })
-onClickOutside(legendCard, () => {
-  legendOpen.value = false
-})
+onClickOutside(
+  legendCard,
+  () => {
+    legendOpen.value = false
+  },
+  { ignore: publicMap ? [secondaryControls] : [] }
+)
 watch(mobile, (isMobile) => {
   layersOpen.value = false
   legendOpen.value = !isMobile
@@ -487,15 +495,8 @@ onMounted(() => {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map)
   if (publicMap) {
-    const attribution = locationMap.attributionControl?.getContainer()
-    const desktopAttribution = attribution?.parentElement
-    watch(
-      mobilePublic,
-      (isMobile) => {
-        if (attribution) (isMobile ? mobileAttribution.value : desktopAttribution)?.append(attribution)
-      },
-      { immediate: true }
-    )
+    const attributionControl = locationMap.attributionControl?.getContainer()
+    if (attributionControl) attribution.value?.append(attributionControl)
     const viewport = window.visualViewport
     if (viewport) {
       useEventListener(viewport, ['resize', 'scroll'], () => {
@@ -564,11 +565,15 @@ onBeforeUnmount(() => {
           <slot name="actions" />
         </div>
       </div>
-      <div v-if="publicMap" ref="mobileAttribution" class="map-mobile-attribution relative mt-2 flex justify-end empty:hidden lg:hidden" />
+      <div v-if="publicMap" ref="attribution" class="map-attribution relative mt-2 flex justify-end empty:hidden" />
     </div>
     <DialogRoot v-model:open="layersOpen" :modal="false">
-      <div class="map-controls absolute flex items-end gap-2" :style="mobilePublic ? { '--map-keyboard-offset': `${keyboardOffset}px` } : undefined">
-        <div class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
+      <div
+        ref="controls"
+        class="map-controls absolute flex items-end gap-2"
+        :style="publicMap ? { '--map-keyboard-offset': `${mobilePublic ? keyboardOffset : 0}px`, '--map-header-and-controls': `${toolbarHeight + controlsHeight}px` } : undefined"
+      >
+        <div ref="secondaryControls" class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
           <div v-if="showLocationAction || mapError || retryingMap" class="map-helpers flex items-center justify-end gap-2" :inert="layersOpen">
             <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
               <Button
@@ -604,7 +609,7 @@ onBeforeUnmount(() => {
               </Tooltip>
             </div>
           </div>
-          <MapSearch v-if="mobilePublic && !legendOpen && !layersOpen" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" />
+          <MapSearch v-if="publicMap && !layersOpen && (!mobile || !legendOpen)" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" />
         </div>
         <Card ref="legendCard" variant="elevated" color="surfaceContainer" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none">
           <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
@@ -727,6 +732,7 @@ onBeforeUnmount(() => {
 }
 .map-controls {
   --map-control-size: 2.5rem;
+  --map-search-space: calc(100dvh - var(--map-header-and-controls) - var(--map-controls-bottom) - var(--map-keyboard-offset, 0px) - var(--map-control-size) - 1.5rem);
   bottom: calc(var(--map-controls-bottom) + var(--map-keyboard-offset, 0px));
   left: var(--map-controls-left);
   right: var(--map-controls-right);
@@ -1023,17 +1029,14 @@ onBeforeUnmount(() => {
   @apply block rounded-lg focus-visible:outline focus-visible:outline-primary;
 }
 .public-map-viewport .location-map {
-  --map-mobile-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);
+  --map-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
 }
-.public-map-viewport .location-map.map-public-mobile {
-  --map-mobile-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
-}
-.map-mobile-attribution .leaflet-control-attribution {
+.map-attribution .leaflet-control-attribution {
   @apply rounded-full bg-surface-container-low px-2 text-xs leading-5 text-on-surface-variant;
   float: none;
   margin: 0;
 }
-.map-mobile-attribution .leaflet-control-attribution a {
+.map-attribution .leaflet-control-attribution a {
   @apply text-on-surface-variant underline-offset-2 hover:underline;
 }
 .map-public-mobile .gis-popup a.leaflet-popup-close-button {
@@ -1047,6 +1050,14 @@ onBeforeUnmount(() => {
 .public-map-viewport .map-public-mobile .map-toolbar {
   padding-left: max(1rem, env(safe-area-inset-left, 0px));
   padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+@media (min-width: theme('screens.lg')) {
+  .public-map-viewport .map-secondary-controls {
+    bottom: calc(100% + 0.5rem);
+  }
+  .public-map-viewport .legend-items {
+    max-height: clamp(4rem, calc(100dvh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 19rem), 26rem);
+  }
 }
 .location-map .leaflet-bottom {
   bottom: env(safe-area-inset-bottom, 0px);

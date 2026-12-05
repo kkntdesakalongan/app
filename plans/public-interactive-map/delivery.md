@@ -217,4 +217,9 @@ concurrent loading remains unverified: the local preview could not reach its API
 Chromium checked the three toolbar rows at 320 and 390 px. Selecting Glepung
 with the keyboard opened its dusun popup. Tapping Puskesmas enabled its layer
 and made the facility searchable. The 1440 px comparison matched the previous
-desktop header, attribution placement, and closed toolbar dimensions.
+desktop header, attribution placement, and closed toolbar dimensions in the
+first release.
+
+The public desktop map now shows the same logo, Masuk icon, attribution, and
+search field as mobile. Chromium verified desktop search with the legend open at
+1440 px and 1024 px, and measured 40 px desktop and 48 px mobile toolbar controls.
