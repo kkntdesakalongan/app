@@ -5,29 +5,35 @@ import Spinner from '@southneuhof/loom/components/base/Spinner.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import { gisLayers } from './useGisLayers'
 
-defineProps<{ available: string[]; selected: string[]; loading: boolean; loadingCodes: string[]; error: string }>()
+const props = defineProps<{ available: string[]; selected: string[]; loading: boolean; loadingCodes: string[]; error: string }>()
 defineEmits<{ toggle: [id: string, code: string]; retry: [] }>()
 
 const groups = {
-  'batas-wilayah': { label: 'Batas Wilayah', layerIds: ['batas-administrasi', 'batas-dusun'] },
-  bahaya: { label: 'Bahaya', layerIds: ['bahaya', 'intersection'] },
-  keterpaparan: { label: 'Keterpaparan', layerIds: ['penggunaan-lahan', 'estimasi-penduduk'] },
+  'batas-wilayah': { label: 'Batas Wilayah', icon: 'map-2', layerIds: ['batas-administrasi', 'batas-dusun'] },
+  bahaya: { label: 'Bahaya', icon: 'alert', layerIds: ['bahaya', 'intersection'] },
+  keterpaparan: { label: 'Keterpaparan', icon: 'community', layerIds: ['penggunaan-lahan', 'estimasi-penduduk'] },
   kerentanan: {
     label: 'Kerentanan',
+    icon: 'shield-flash',
     layerIds: ['kerentanan-fisik', 'fasilitas-kesehatan', 'fasilitas-umum', 'fasilitas-pendidikan', 'rumah', 'kerentanan-lingkungan', 'kelas-hutan', 'kelas-semak'],
   },
   'jalur-evakuasi': {
     label: 'Jalur Evakuasi',
+    icon: 'route',
     layerIds: ['jalur-evakuasi', 'rambu-jalur-evakuasi', 'rambu-peringatan', 'titik-longsor', 'jaringan-jalan', 'masjid'],
   },
-  'tanah-musnah': { label: 'Tanah Musnah', layerIds: ['area-longsor', 'area-terdampak', 'persil-tanah'] },
-  progeo: { label: 'Progeo', layerIds: ['dusun-demografi', 'dusun-komoditas', 'posyandu', 'puskesmas'] },
-} satisfies Record<string, { label: string; layerIds: (typeof gisLayers)[number]['id'][] }>
+  'tanah-musnah': { label: 'Tanah Musnah', icon: 'landscape', layerIds: ['area-longsor', 'area-terdampak', 'persil-tanah'] },
+  progeo: { label: 'Progeo', icon: 'heart-pulse', layerIds: ['dusun-demografi', 'dusun-komoditas', 'posyandu', 'puskesmas'] },
+} satisfies Record<string, { label: string; icon: InstanceType<typeof Icon>['$props']['name']; layerIds: (typeof gisLayers)[number]['id'][] }>
 
 const layersById = new Map(gisLayers.map((layer) => [layer.id, layer]))
 const activeGroupKey = ref<keyof typeof groups | null>(null)
 const activeGroup = computed(() => (activeGroupKey.value === null ? null : groups[activeGroupKey.value]))
 const groupLayers = computed(() => activeGroup.value?.layerIds.map((id) => layersById.get(id)).filter((layer) => layer !== undefined) ?? [])
+const activeCounts = computed(() => {
+  const selected = new Set(props.selected)
+  return new Map(Object.entries(groups).map(([key, group]) => [key, group.layerIds.filter((id) => selected.has(id)).length]))
+})
 const view = ref<HTMLElement>()
 const headingId = useId()
 
@@ -58,12 +64,20 @@ function makeInert(element: Element) {
             :key="key"
             type="button"
             variant="text"
-            v-bind="{ 'data-layer-group': key }"
+            v-bind="{ 'data-layer-group': key, 'aria-description': activeCounts.get(key) ? `${activeCounts.get(key)} lapisan aktif` : undefined }"
             class="h-auto min-h-[4.5rem] min-w-0 whitespace-normal rounded-xl bg-surface-container-high px-1.5 py-2 text-xs leading-4 text-on-surface focus-visible:outline-offset-[-2px] [&>span]:min-w-0"
             @click="showGroup(key)"
           >
             <span class="grid min-w-0 justify-items-center gap-1">
-              <span aria-hidden="true"><Icon name="folder" fill size="3xl" class="text-primary" /></span>
+              <span aria-hidden="true" class="relative inline-flex">
+                <Icon :name="group.icon" size="3xl" class="text-primary" />
+                <span
+                  v-if="activeCounts.get(key)"
+                  class="absolute -right-2 -top-1 min-w-4 rounded-full bg-on-secondary-container px-1 text-[10px] font-semibold leading-4 text-secondary-container tabular-nums"
+                >
+                  {{ activeCounts.get(key) }}
+                </span>
+              </span>
               <span class="min-w-0 break-words">{{ group.label }}</span>
             </span>
           </Button>

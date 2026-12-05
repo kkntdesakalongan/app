@@ -77,8 +77,10 @@ The Risiko folder has no source files.
 ## Map interaction
 
 Add Map layers to the bottom map controls. The panel spans the padded map
-width and covers the Legend control while open. Show three columns of group
-buttons. Selecting a group opens its layer list. Back returns to the grid and
+width on mobile and has a maximum width of 30 rem on desktop. It covers the
+Legend control while open. Show three columns of group buttons. Each group
+has its own icon and shows a badge when any of its layers are active.
+Selecting a group opens its layer list. Back returns to the grid and
 preserves the selected overlays. Use the Drive groups Batas Wilayah, Bahaya,
 Keterpaparan, Kerentanan, Jalur Evakuasi, Tanah Musnah, and Progeo.
 Fade and scale the group grid and list on change. Respect reduced motion.

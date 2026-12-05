@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
   right: var(--map-controls-right);
 }
 .map-layers {
-  --map-layers-width: calc(100cqw - var(--map-controls-left) - var(--map-controls-right));
+  --map-layers-width: min(var(--map-layers-max-width, 100cqw), calc(100cqw - var(--map-controls-left) - var(--map-controls-right)));
   --map-layers-height: min(20rem, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 5rem));
 }
 .map-layers-button {
@@ -659,6 +659,9 @@ onBeforeUnmount(() => {
   }
   .map-controls {
     left: auto;
+  }
+  .map-layers {
+    --map-layers-max-width: 30rem;
   }
   .legend-items {
     max-height: min(26rem, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 14rem));
