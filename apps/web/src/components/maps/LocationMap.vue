@@ -565,7 +565,7 @@ onBeforeUnmount(() => {
         class="map-controls absolute flex items-end gap-2"
         :style="publicMap ? { '--map-keyboard-offset': `${mobilePublic ? keyboardOffset : 0}px`, '--map-toolbar-height': `${toolbarHeight}px` } : undefined"
       >
-        <div v-show="!publicMap || (!layersOpen && !legendOpen)" class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
+        <div v-show="!publicMap || !layersOpen" class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden" :inert="publicMap && legendOpen">
           <div v-if="showLocationAction || mapError || retryingMap" class="map-helpers flex items-center justify-end gap-2" :inert="layersOpen">
             <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
               <Button
@@ -603,7 +603,14 @@ onBeforeUnmount(() => {
           </div>
           <MapSearch v-if="publicMap" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" />
         </div>
-        <Card ref="legendCard" variant="elevated" color="surfaceContainer" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none">
+        <Card
+          ref="legendCard"
+          variant="elevated"
+          color="surfaceContainer"
+          v-bind="{ inert: layersOpen }"
+          class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none"
+          :class="{ 'overflow-visible': publicMap }"
+        >
           <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
             <CollapsibleTrigger
               class="map-legend-trigger group flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]"
@@ -1022,6 +1029,13 @@ onBeforeUnmount(() => {
 }
 .public-map-viewport .location-map {
   --map-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+}
+.public-map-viewport .map-legend-trigger {
+  @apply rounded-xl;
+}
+.public-map-viewport .legend-content {
+  @apply rounded-xl rounded-bl-none bg-surface-container;
+  width: calc(100% + var(--map-control-size) + 0.5rem);
 }
 .map-attribution .leaflet-control-attribution {
   @apply rounded-full bg-surface-container-low px-2 text-xs leading-5 text-on-surface-variant;
