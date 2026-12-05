@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
+import { CollapsibleContent, CollapsibleRoot } from 'reka-ui'
 import Button from '@southneuhof/loom/components/base/Button.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import SearchBox from '@southneuhof/loom/components/inputs/SearchBox.vue'
@@ -31,12 +32,6 @@ const results = computed(() => {
     .slice(0, 16)
     .map(({ item }) => item)
 })
-
-function measureDrawer(element: Element) {
-  if (!(element instanceof HTMLElement)) return
-  const surface = element.querySelector<HTMLElement>('.map-drawer-surface')
-  if (surface) element.style.setProperty('--map-drawer-height', `${surface.offsetHeight}px`)
-}
 
 function input() {
   return root.value?.querySelector<HTMLInputElement>('input')
@@ -96,9 +91,9 @@ watch(query, () => {
 </script>
 
 <template>
-  <div ref="root" class="map-search relative isolate" @focusout="onFocusOut">
-    <Transition name="map-drawer" @enter="measureDrawer" @before-leave="measureDrawer">
-      <div v-if="expanded" class="map-search-card map-drawer">
+  <CollapsibleRoot :open="expanded" as-child>
+    <div ref="root" class="map-search relative" @focusout="onFocusOut">
+      <CollapsibleContent class="map-search-card map-drawer">
         <div class="map-drawer-surface">
           <div :id="listId" role="listbox" aria-label="Hasil pencarian peta" class="map-search-options grid gap-0.5 overflow-y-auto overscroll-contain">
             <Button
@@ -123,32 +118,32 @@ watch(query, () => {
             {{ loading ? 'Memuat data peta…' : 'Tidak ada hasil.' }}
           </p>
         </div>
+      </CollapsibleContent>
+      <div class="map-search-pill map-drawer-trigger">
+        <SearchBox
+          v-model="query"
+          :debounced="false"
+          placeholder="Cari di peta"
+          v-bind="{
+            role: 'combobox',
+            'aria-label': 'Cari di peta',
+            'aria-autocomplete': 'list',
+            'aria-expanded': expanded,
+            'aria-controls': expanded ? listId : undefined,
+            'aria-activedescendant': expanded && active >= 0 ? `${listId}-${active}` : undefined,
+            autocomplete: 'off',
+            enterkeyhint: 'search',
+            onFocus: () => (open = true),
+            onKeydown,
+          }"
+          class="map-search-input items-center rounded-full pl-4 pr-12 focus-within:bg-surface-container-high"
+        />
+        <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-9 min-w-9 -translate-y-1/2" @click="clearQuery">
+          <template #icon><Icon name="close" /></template>
+        </Button>
       </div>
-    </Transition>
-    <div class="map-search-pill map-drawer-trigger">
-      <SearchBox
-        v-model="query"
-        :debounced="false"
-        placeholder="Cari di peta"
-        v-bind="{
-          role: 'combobox',
-          'aria-label': 'Cari di peta',
-          'aria-autocomplete': 'list',
-          'aria-expanded': expanded,
-          'aria-controls': expanded ? listId : undefined,
-          'aria-activedescendant': expanded && active >= 0 ? `${listId}-${active}` : undefined,
-          autocomplete: 'off',
-          enterkeyhint: 'search',
-          onFocus: () => (open = true),
-          onKeydown,
-        }"
-        class="map-search-input items-center rounded-full pl-4 pr-12 focus-within:bg-surface-container-high"
-      />
-      <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-9 min-w-9 -translate-y-1/2" @click="clearQuery">
-        <template #icon><Icon name="close" /></template>
-      </Button>
     </div>
-  </div>
+  </CollapsibleRoot>
 </template>
 
 <style scoped>

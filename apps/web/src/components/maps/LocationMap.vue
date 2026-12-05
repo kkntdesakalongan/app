@@ -753,7 +753,7 @@ onBeforeUnmount(() => {
 .map-secondary-controls {
   bottom: calc(var(--map-control-size) + 0.5rem);
 }
-.map-controls:has(.map-search-card) .map-helpers {
+.map-controls:has(.map-search-card:not([hidden])) .map-helpers {
   visibility: hidden;
 }
 .map-layers {
