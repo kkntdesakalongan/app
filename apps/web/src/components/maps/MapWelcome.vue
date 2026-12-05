@@ -23,12 +23,12 @@ const emit = defineEmits<{ closed: [] }>()
           <DialogDescription class="text-base leading-relaxed">Informasi wilayah dan risiko bencana di Desa Kalongan.</DialogDescription>
         </div>
         <div class="mt-6 flex flex-wrap justify-center gap-2">
-          <DialogClose as-child>
-            <Button type="button" class="border-white/40 focus-visible:outline-white">Lihat Peta</Button>
-          </DialogClose>
           <RouterLink :to="{ name: 'create-report' }" custom v-slot="{ href, navigate }">
             <Button variant="tonal" :href="href" class="focus-visible:outline-white" @click="navigate">Buat Laporan</Button>
           </RouterLink>
+          <DialogClose as-child>
+            <Button type="button" class="border-white/40 focus-visible:outline-white">Lihat Peta</Button>
+          </DialogClose>
         </div>
       </DialogContent>
     </DialogPortal>

@@ -86,9 +86,13 @@ const locationWarning = computed(() => {
   if (locationState.value === 'error') return 'Lokasi tidak dapat ditemukan. Periksa layanan lokasi perangkat, lalu muat ulang halaman.'
   return ''
 })
-onClickOutside(legendCard, () => {
-  legendOpen.value = false
-})
+onClickOutside(
+  legendCard,
+  () => {
+    legendOpen.value = false
+  },
+  { ignore: ['.map-welcome', '.map-welcome-scrim'] }
+)
 watch(mobile, (isMobile) => {
   layersOpen.value = false
   legendOpen.value = !isMobile

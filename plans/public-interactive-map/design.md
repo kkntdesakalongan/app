@@ -52,7 +52,7 @@ On desktop, put the zoom buttons at the bottom left. Put the legend and layers i
 
 On the public map, place the tile attribution below the header actions and set the bottom toolbar near the safe-area edge. Give the search field a fixed row between the optional location and refresh actions and the bottom toolbar. Use matching pill triggers and lower surfaces for Legend and search. Give each drawer rounded top corners and square bottom corners. Slide each drawer up from behind the midpoint of its trigger. Draw the legend contents over the search field and leave the uncovered part of the field visible. Show and hide the drawers immediately when the user prefers reduced motion. Search public pins, EWS stations, named Progeo features in enabled layers, and available GIS layers. Selecting a place opens its popup. Selecting a layer shows it and fits the map to it. Search uses the data already available to the map.
 
-Each visit to `/map` opens the Kalongan WebGIS welcome dialog over the map.
+The first entry to `/map` in a browser-tab session opens the Kalongan WebGIS welcome dialog. Keep the Legend state when the user interacts with the dialog or dismisses it.
 Show the existing logo, the application name, and one line about the map.
 Buat Laporan opens the report form. Lihat Peta or Escape dismisses the
 dialog. Animate the entrance and exit unless the user prefers reduced motion.

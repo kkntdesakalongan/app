@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import { useSessionStorage } from '@vueuse/core'
 import { RouterLink } from 'vue-router'
 import Button from '@southneuhof/loom/components/base/Button.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
@@ -10,7 +11,9 @@ import villageLogo from '@/assets/branding/logo-desa-kalongan.png'
 
 definePage({ meta: { fullBleed: true } })
 
-const welcomeOpen = ref(true)
+const welcomeShown = useSessionStorage('kalongan-map-welcome-shown', false)
+const welcomeOpen = ref(!welcomeShown.value)
+welcomeShown.value = true
 const mapHeading = useTemplateRef<HTMLHeadingElement>('mapHeading')
 
 const accessAction = computed(() =>
