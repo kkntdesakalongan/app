@@ -89,13 +89,12 @@ const locationWarning = computed(() => {
 onClickOutside(
   legendCard,
   () => {
-    legendOpen.value = false
+    if (mobile.value) legendOpen.value = false
   },
   { ignore: ['.map-welcome', '.map-welcome-scrim'] }
 )
-watch(mobile, (isMobile) => {
+watch(mobile, () => {
   layersOpen.value = false
-  legendOpen.value = !isMobile
 })
 async function closeLayers() {
   layersOpen.value = false
@@ -600,7 +599,7 @@ onBeforeUnmount(() => {
               </Tooltip>
             </div>
           </div>
-          <MapSearch v-if="publicMap && !layersOpen" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="legendOpen = false" />
+          <MapSearch v-if="publicMap && !layersOpen" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
         </div>
         <Card
           ref="legendCard"
