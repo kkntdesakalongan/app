@@ -30,14 +30,15 @@ function focusMapHeading() {
 
 <template>
   <LocationMap public-map>
-    <h1 ref="mapHeading" tabindex="-1" class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
-      <img :src="villageLogo" alt="Desa Kalongan" class="size-12 object-contain lg:size-10" width="48" height="48" />
+    <h1 ref="mapHeading" tabindex="-1" class="text-xl font-semibold tracking-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+      <img :src="villageLogo" alt="Desa Kalongan" class="size-12 object-contain lg:hidden" width="48" height="48" />
+      <span class="hidden lg:inline">WebGIS</span>
     </h1>
     <template #actions>
       <RouterLink :to="accessAction.to" custom v-slot="{ href, navigate }">
         <Button :variant="accessAction.variant" :href="href" :class="accessAction.variant === 'text' ? 'map-sign-in' : 'map-access'" @click="navigate">
           <template #icon
-            ><span aria-hidden="true"><Icon :name="accessAction.icon" /></span
+            ><span aria-hidden="true" :class="{ 'map-sign-in-icon': accessAction.variant === 'text' }"><Icon :name="accessAction.icon" /></span
           ></template>
           <span class="map-access-label">{{ accessAction.label }}</span>
         </Button>
@@ -57,6 +58,9 @@ function focusMapHeading() {
 .map-access,
 .map-sign-in {
   padding-inline: 0.75rem;
+}
+.map-sign-in > :deep(span:has(> .map-sign-in-icon)) {
+  @apply lg:hidden;
 }
 @media (max-width: 1023.98px) {
   .map-access,

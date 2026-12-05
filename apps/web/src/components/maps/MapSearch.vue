@@ -101,7 +101,7 @@ watch(query, () => {
             type="button"
             variant="text"
             v-bind="{ id: `${listId}-${index}`, role: 'option', tabindex: -1, 'aria-selected': active === index }"
-            class="map-search-option h-auto w-full justify-start rounded-xl px-3 py-1 text-left [&>span:nth-child(2)]:min-w-0"
+            class="h-auto min-h-12 w-full justify-start rounded-xl px-3 py-2 text-left [&>span:nth-child(2)]:min-w-0"
             :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface'"
             @mousedown.prevent
             @click="select(result)"
@@ -137,7 +137,7 @@ watch(query, () => {
         }"
         class="map-search-input items-center rounded-full pl-4 pr-12 outline-none focus-within:outline focus-within:outline-2 focus-within:outline-primary"
       />
-      <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="map-search-clear absolute right-1 top-1/2 -translate-y-1/2" @click="clearQuery">
+      <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-11 min-w-11 -translate-y-1/2" @click="clearQuery">
         <template #icon><Icon name="close" /></template>
       </Button>
     </div>
@@ -153,20 +153,11 @@ watch(query, () => {
   border-radius: var(--map-search-radius);
 }
 .map-search-options {
-  max-height: clamp(3rem, var(--map-search-space), 16rem);
+  max-height: clamp(3rem, calc(100dvh - var(--map-keyboard-offset, 0px) - 15rem), 16rem);
   border-radius: calc(var(--map-search-radius) - 0.375rem) calc(var(--map-search-radius) - 0.375rem) 0 0;
 }
 .map-search-input {
   height: var(--map-control-size);
-}
-.map-search-option {
-  min-height: var(--map-control-size);
-}
-.map-search-clear {
-  --map-search-clear-size: calc(var(--map-control-size) - 0.25rem);
-  width: var(--map-search-clear-size);
-  min-width: var(--map-search-clear-size);
-  height: var(--map-search-clear-size);
 }
 .map-search-input :deep(input::placeholder) {
   @apply text-on-surface-variant;
