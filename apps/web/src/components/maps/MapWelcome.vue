@@ -17,7 +17,7 @@ const emit = defineEmits<{ closed: [] }>()
         v-bind="{ 'aria-modal': 'true', lang: 'id' }"
         @close-auto-focus.prevent="emit('closed')"
       >
-        <img :src="logo" alt="" width="128" height="128" class="map-welcome-logo mx-auto rounded-full bg-white p-2 shadow-elevation-3" />
+        <img :src="logo" alt="" width="128" height="128" class="map-welcome-logo mx-auto brightness-0 invert" />
         <div class="map-welcome-copy">
           <DialogTitle class="mb-2 mt-6 text-4xl font-semibold tracking-tight sm:text-5xl">Kalongan WebGIS</DialogTitle>
           <DialogDescription class="text-base leading-relaxed">Informasi wilayah dan risiko bencana di Desa Kalongan.</DialogDescription>
