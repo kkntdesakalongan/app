@@ -134,7 +134,7 @@ watch(query, () => {
           onFocus: () => (open = true),
           onKeydown,
         }"
-        class="map-search-input items-center rounded-full pl-4 pr-12 outline-none focus-within:bg-surface-container-high"
+        class="map-search-input items-center rounded-full pl-4 pr-12 focus-within:bg-surface-container-high"
       />
       <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-9 min-w-9 -translate-y-1/2" @click="clearQuery">
         <template #icon><Icon name="close" /></template>
@@ -150,6 +150,7 @@ watch(query, () => {
 }
 .map-search-input {
   height: var(--map-control-size);
+  outline: none;
 }
 .map-search-input :deep(input::placeholder) {
   @apply text-on-surface-variant;
