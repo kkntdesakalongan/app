@@ -107,7 +107,7 @@ watch(query, () => {
                 variant="text"
                 v-bind="{ id: `${listId}-${index}`, role: 'option', tabindex: -1, 'aria-selected': active === index }"
                 class="h-auto min-h-10 w-full justify-start rounded-xl px-4 py-1 text-left [&>span:nth-child(2)]:min-w-0"
-                :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-low text-on-surface'"
+                :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-highest text-on-surface'"
                 @mousedown.prevent
                 @click="select(result)"
               >
@@ -152,16 +152,17 @@ watch(query, () => {
 </template>
 
 <style scoped>
-.map-search-result-size {
-  @apply bg-surface-container-low;
+.map-search-card,
+.map-search-result-size,
+.map-search-options {
+  @apply bg-surface-container-highest;
 }
 .map-drawer-surface {
   padding: 0;
 }
-.map-search-card[data-state='open'] + .map-search-pill::before {
-  @apply pointer-events-none absolute inset-x-0 bg-surface-container-low content-[''];
-  bottom: 100%;
-  height: 0.5rem;
+.map-search-card,
+.map-search-card:not([hidden]) + .map-search-pill {
+  box-shadow: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .map-search-result-size {
@@ -169,7 +170,6 @@ watch(query, () => {
   }
 }
 .map-search-options {
-  @apply bg-surface-container-low;
   max-height: clamp(3rem, calc(100dvh - var(--map-keyboard-offset, 0px) - 15rem), 16rem);
 }
 .map-search-options:not(:empty),
