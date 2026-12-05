@@ -599,7 +599,7 @@ onBeforeUnmount(() => {
               </Tooltip>
             </div>
           </div>
-          <MapSearch v-if="publicMap" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
+          <MapSearch v-if="publicMap" class="map-public-search pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
         </div>
         <Card
           ref="legendCard"
@@ -1012,6 +1012,17 @@ onBeforeUnmount(() => {
 }
 .public-map-viewport .map-secondary-controls {
   z-index: 499;
+}
+@media (min-width: theme('screens.lg')) {
+  .public-map-viewport .map-secondary-controls {
+    padding-bottom: calc(var(--map-control-size) + 0.5rem);
+  }
+  .map-public-search {
+    position: absolute;
+    right: calc(50cqw - var(--map-controls-right) - 11rem);
+    bottom: calc(-1 * (var(--map-control-size) + 0.5rem));
+    width: 22rem;
+  }
 }
 .map-drawer-trigger {
   @apply relative z-10 rounded-full bg-surface-container-highest text-base font-normal text-on-surface shadow-md;
