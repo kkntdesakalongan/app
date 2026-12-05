@@ -219,3 +219,7 @@ with the keyboard opened its dusun popup. Tapping Puskesmas enabled its layer
 and made the facility searchable. At 320, 390, 1024, and 1440 px, Chromium
 verified that the Legend drawer is attached to its button and overlaps the
 stationary search field while leaving its right end visible.
+
+Chromium sampled both drawer animations. The cards start and end at their
+trigger midpoints at full opacity, use matching surfaces, and have square
+bottom corners. Reduced motion opens the drawer immediately.

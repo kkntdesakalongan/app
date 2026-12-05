@@ -600,15 +600,20 @@ onBeforeUnmount(() => {
         </div>
         <Card
           ref="legendCard"
-          variant="elevated"
+          :variant="publicMap ? 'filled' : 'elevated'"
           color="surfaceContainer"
           v-bind="{ inert: layersOpen }"
-          class="map-legend-card relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none"
-          :class="{ 'overflow-visible': publicMap }"
+          class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none"
+          :class="{ 'overflow-visible bg-transparent': publicMap }"
         >
           <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
             <CollapsibleTrigger
-              class="map-legend-trigger group flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]"
+              class="map-legend-trigger group flex w-full items-center justify-between gap-2 py-2 text-left"
+              :class="
+                publicMap
+                  ? 'map-drawer-trigger px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
+                  : 'px-3 text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]'
+              "
             >
               <span class="flex items-center gap-2"
                 ><span aria-hidden="true" class="inline-flex text-primary"><Icon name="map-2" size="lg" /></span>Legend</span
@@ -617,7 +622,7 @@ onBeforeUnmount(() => {
                 <Icon name="arrow-up-s" />
               </span>
             </CollapsibleTrigger>
-            <CollapsibleContent class="legend-content">
+            <CollapsibleContent class="legend-content" :class="{ 'map-drawer': publicMap }">
               <div class="legend-items space-y-2 overflow-y-auto overscroll-contain border-b border-outline-variant/50 px-3 py-2 text-xs">
                 <section v-for="layer in gisLayers.filter((item) => gis.selected.value.includes(item.id))" :key="layer.id">
                   <h2 class="font-medium">{{ layer.label }}</h2>
@@ -726,6 +731,7 @@ onBeforeUnmount(() => {
 }
 .map-controls {
   --map-control-size: 2.5rem;
+  --map-drawer-overlap: calc(var(--map-control-size) / 2);
   bottom: calc(var(--map-controls-bottom) + var(--map-keyboard-offset, 0px));
   left: var(--map-controls-left);
   right: var(--map-controls-right);
@@ -813,10 +819,10 @@ onBeforeUnmount(() => {
 .legend-content {
   overflow: hidden;
 }
-.legend-content[data-state='open'] {
+.legend-content:not(.map-drawer)[data-state='open'] {
   animation: legend-expand 400ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-.legend-content[data-state='closed'] {
+.legend-content:not(.map-drawer)[data-state='closed'] {
   animation: legend-collapse 350ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes legend-expand {
@@ -1005,15 +1011,44 @@ onBeforeUnmount(() => {
 .public-map-viewport .map-secondary-controls {
   z-index: 499;
 }
-.public-map-viewport .map-legend-trigger {
-  @apply rounded-xl;
+.map-drawer-trigger {
+  @apply relative z-10 rounded-full bg-surface-container-highest text-base font-normal text-on-surface shadow-md;
 }
-.public-map-viewport .map-legend-card:has(.legend-content:not([hidden])),
-.public-map-viewport .map-legend-card:has(.legend-content:not([hidden])) .map-legend-trigger {
-  @apply rounded-t-none;
+.map-drawer {
+  @apply absolute inset-x-0 bg-surface-container-low text-on-surface shadow-lg;
+  bottom: var(--map-drawer-overlap);
+  padding: 0.375rem 0.375rem calc(var(--map-drawer-overlap) + 0.375rem);
+  border-radius: var(--map-drawer-overlap) var(--map-drawer-overlap) 0 0;
+  clip-path: inset(-1.5rem -1.5rem 0);
 }
-.public-map-viewport .legend-content {
-  @apply absolute inset-x-0 bottom-full rounded-t-xl bg-surface-container;
+.map-drawer .legend-items {
+  border-bottom: 0;
+}
+.map-drawer-leave-active,
+.map-drawer[data-state='closed'] {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-drawer-enter-active,
+  .map-drawer[data-state='open'] {
+    animation: map-drawer-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .map-drawer-leave-active,
+  .map-drawer[data-state='closed'] {
+    animation: map-drawer-down 240ms cubic-bezier(0.64, 0, 0.78, 0) both;
+  }
+}
+@keyframes map-drawer-up {
+  from {
+    transform: translateY(100%);
+    clip-path: inset(0 -1.5rem 100%);
+  }
+}
+@keyframes map-drawer-down {
+  to {
+    transform: translateY(100%);
+    clip-path: inset(0 -1.5rem 100%);
+  }
 }
 .map-attribution .leaflet-control-attribution {
   @apply rounded-full bg-surface-container-low px-2 text-xs leading-5 text-on-surface-variant;

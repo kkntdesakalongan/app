@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import Button from '@southneuhof/loom/components/base/Button.vue'
-import Card from '@southneuhof/loom/components/base/Card.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import SearchBox from '@southneuhof/loom/components/inputs/SearchBox.vue'
 
@@ -92,8 +91,8 @@ watch(query, () => {
 
 <template>
   <div ref="root" class="map-search relative isolate" @focusout="onFocusOut">
-    <Transition name="map-search-results">
-      <Card v-if="expanded" variant="elevated" color="surfaceContainerLow" class="map-search-card absolute inset-x-0 bottom-0 z-0 gap-0 shadow-lg">
+    <Transition name="map-drawer">
+      <div v-if="expanded" class="map-search-card map-drawer">
         <div :id="listId" role="listbox" aria-label="Hasil pencarian peta" class="map-search-options grid gap-0.5 overflow-y-auto overscroll-contain">
           <Button
             v-for="(result, index) in results"
@@ -116,9 +115,9 @@ watch(query, () => {
         <p v-if="!results.length" role="status" class="px-3 py-3 text-sm text-on-surface-variant">
           {{ loading ? 'Memuat data peta…' : 'Tidak ada hasil.' }}
         </p>
-      </Card>
+      </div>
     </Transition>
-    <div class="map-search-pill relative z-10 rounded-full bg-surface-container-highest text-on-surface shadow-md">
+    <div class="map-search-pill map-drawer-trigger">
       <SearchBox
         v-model="query"
         :debounced="false"
@@ -145,40 +144,14 @@ watch(query, () => {
 </template>
 
 <style scoped>
-.map-search {
-  --map-search-radius: calc(var(--map-control-size) / 2);
-}
-.map-search-card {
-  padding: 0.375rem 0.375rem calc(var(--map-control-size) + 0.375rem);
-  border-radius: var(--map-search-radius);
-}
 .map-search-options {
   max-height: clamp(3rem, calc(100dvh - var(--map-keyboard-offset, 0px) - 15rem), 16rem);
-  border-radius: calc(var(--map-search-radius) - 0.375rem) calc(var(--map-search-radius) - 0.375rem) 0 0;
+  border-radius: calc(var(--map-drawer-overlap) - 0.375rem) calc(var(--map-drawer-overlap) - 0.375rem) 0 0;
 }
 .map-search-input {
   height: var(--map-control-size);
 }
 .map-search-input :deep(input::placeholder) {
   @apply text-on-surface-variant;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .map-search-results-enter-active,
-  .map-search-results-leave-active {
-    transition:
-      clip-path 280ms cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 200ms ease,
-      transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
-    clip-path: inset(0 round var(--map-search-radius));
-  }
-  .map-search-results-enter-from,
-  .map-search-results-leave-to {
-    clip-path: inset(calc(100% - var(--map-control-size)) 0 0 round var(--map-search-radius));
-    opacity: 0;
-    transform: translateY(0.375rem);
-  }
-  .map-search-results-leave-active {
-    pointer-events: none;
-  }
 }
 </style>
