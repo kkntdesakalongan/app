@@ -19,6 +19,7 @@ export function useGisLayers() {
   const error = ref('')
   const loadingCodes = ref<string[]>([])
   const pending = new Map<string, Promise<void>>()
+  let selectDefault = true
   async function refresh() {
     loading.value = true
     error.value = ''
@@ -28,6 +29,10 @@ export function useGisLayers() {
       const payload: unknown = await response.json()
       const records = z.object({ data: z.array(recordSchema) }).parse(payload).data
       available.value = records.filter((record) => record.available).map((record) => record.code)
+      if (selectDefault && available.value.includes('dusun-demografi')) {
+        selectDefault = false
+        await toggle('batas-dusun', 'dusun-demografi')
+      }
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Lapisan tidak dapat dimuat.'
     } finally {

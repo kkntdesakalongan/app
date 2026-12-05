@@ -13,7 +13,9 @@ const welcomeOpen = ref(true)
 const mapHeading = useTemplateRef<HTMLHeadingElement>('mapHeading')
 
 const accessAction = computed(() =>
-  identityStatus.value === 'authenticated' ? ({ to: { name: 'dashboard' }, label: 'Admin', icon: 'admin' } as const) : ({ to: { name: 'auth-login' }, label: 'Masuk', icon: 'login-box' } as const)
+  identityStatus.value === 'authenticated'
+    ? ({ to: { name: 'dashboard' }, label: 'Admin', icon: 'admin', variant: 'tonal' } as const)
+    : ({ to: { name: 'auth-login' }, label: 'Masuk', variant: 'text' } as const)
 )
 
 onMounted(() => {
@@ -32,8 +34,8 @@ function focusMapHeading() {
     </h1>
     <template #actions>
       <RouterLink :to="accessAction.to" custom v-slot="{ href, navigate }">
-        <Button variant="tonal" :href="href" class="map-access" @click="navigate">
-          <template #icon
+        <Button :variant="accessAction.variant" :href="href" :class="accessAction.variant === 'text' ? 'map-sign-in' : 'map-access'" @click="navigate">
+          <template #icon v-if="accessAction.variant === 'tonal'"
             ><span aria-hidden="true"><Icon :name="accessAction.icon" /></span
           ></template>
           <span class="map-access-label">{{ accessAction.label }}</span>
@@ -51,7 +53,8 @@ function focusMapHeading() {
 </template>
 
 <style scoped>
-.map-access {
+.map-access,
+.map-sign-in {
   padding-inline: 0.75rem;
 }
 @media (max-width: 480px) {
@@ -68,13 +71,16 @@ function focusMapHeading() {
   }
 }
 @media (max-width: 379px) {
+  .map-sign-in {
+    padding-inline: 0.375rem;
+  }
   .map-access {
     width: 2.5rem;
     min-width: 2.5rem;
     gap: 0;
     padding-inline: 0;
   }
-  .map-access-label {
+  .map-access .map-access-label {
     @apply sr-only;
   }
   .map-report {

@@ -42,7 +42,7 @@ All saved pins are public. Public reads expose only the fields needed for map di
 
 Center the initial map view on Desa Kalongan in Ungaran Timur at −7.13528, 110.44667. Fit the zoom to the map area and viewport size. Keep the camera in place when the browser supplies a device position. Keep tile attribution visible. Use OpenStreetMap tiles through Leaflet for both maps and the pin position input. [GeoNames location for Desa Kalongan](https://www.geonames.org/6410598)
 
-Put the Masuk or Admin action immediately left of Buat Laporan on the public map. Use a secondary button with an icon in both states. At narrow widths, show only the icon and keep the accessible name. Masuk opens `/auth/login` and Admin opens `/dashboard`.
+Put the Masuk or Admin action immediately left of Buat Laporan on the public map. Use a text button for Masuk. Use a secondary button with an icon for Admin. At narrow widths, show only the Admin icon and keep its accessible name. Masuk opens `/auth/login` and Admin opens `/dashboard`.
 
 Put the logo at the top left of the login card and Peta at the top right. The link opens `/map` and uses a map icon. Use a compact single-column login form with a 16 px input font and a full-width submit button.
 

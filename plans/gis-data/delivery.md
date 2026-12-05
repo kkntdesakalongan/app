@@ -153,9 +153,8 @@ The uploaded attributes retain their source values after trimming text. The
 two dusun files contain the same 18 boundaries. The map joins the popup
 attributes by record ID and dusun name when both overlays are visible.
 
-The fruit gallery uses eight matching Wikimedia Commons photos. The popup
-lists the authors and licenses. The source GeoJSON determines the photos
-shown for each dusun.
+The fruit gallery uses eight matching Wikimedia Commons photos. Each photo
+links to its source. The GeoJSON determines the photos shown for each dusun.
 
 The local browser uploaded all four files. It verified the saved attributes
 and coordinates for all 46 features. A click on a dusun showed both attribute
@@ -165,3 +164,7 @@ Batas Dusun is a separate map control for the existing Demografi Dusun
 polygons. The browser verified 18 dashed outlines, name labels, and the
 name and RW popup. Both controls share one dataset request. With Demografi
 Dusun and Komoditas Buah Dusun selected, the combined popup still works.
+
+Chromium verified the default Batas Dusun selection and eight GIS marker icons.
+At 320 px, the Demografi popup keeps labels and values separate, and the
+Glepung gallery shows six fruit photos.

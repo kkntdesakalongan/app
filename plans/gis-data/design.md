@@ -90,6 +90,7 @@ Both public map and dashboard use the same map component.
 Keep existing pins, EWS controls, toolbar actions, safe areas, and navigation.
 Draw markers above polygons and use consistent overlay ordering.
 Each visible layer has meaningful styling and legend text.
+Use a distinct icon for each GIS point type and show the same icon in the legend.
 Jalur Evakuasi shows both route stages and the TES and TEA points together.
 Use current Loom controls, app fonts, and light and dark theme tokens.
 
@@ -137,12 +138,14 @@ Add Demografi Dusun, Komoditas Buah Dusun, Posyandu, and Puskesmas as separate
 overlays. Accept the supplied GeoJSON in Settings > Data GIS. Reproject the
 declared EPSG:32749 geometry to WGS84 before preview and storage.
 
-Batas Dusun uses the Demografi Dusun polygons. It has its own layer control.
+Batas Dusun uses the Demografi Dusun polygons and starts selected when data is
+available. Its layer control lets users turn it off independently.
 Show dashed outlines, dusun names at zoom 13 and above, and the name and RW
 in the popup when Batas Dusun is the only dusun layer selected.
 
-Show the source attributes when a visitor selects a feature. When both dusun
-overlays are visible, match the record ID and dusun name in the popup so one
-click shows both sets of attributes. Use a fruit photo that matches each known
-commodity in `BUAH`. Include the photographer, license, and source with the
-images. The GeoJSON record supplies the fruit names.
+Show the source attributes when a visitor selects a feature. Use a scrollable
+popup body for long records and keep the title and close control visible. When
+both dusun overlays are visible, match the record ID and dusun name in the popup
+so one click shows both sets of attributes. Use a fruit photo that matches each
+known commodity in `BUAH`. Each photo links to its source. The GeoJSON record
+supplies the fruit names.

@@ -19,7 +19,7 @@ import { evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
 import GisLayerPicker from './GisLayerPicker.vue'
 import { gisLayers, useGisLayers } from './useGisLayers'
 import { GisRasterTiles } from './gisRasterTiles'
-import { progeoPopup } from './progeoPopups'
+import { gisFeaturePopup, progeoPopup } from './progeoPopups'
 import type { EwsFilters } from './ewsFilters'
 import { kalonganBoundingBox, useEwsStations, type EwsStation } from './useEwsStations'
 import { useCollection, type CollectionLoadContext } from '@southneuhof/loom'
@@ -46,6 +46,7 @@ const layersIconTransition = computed<$Transition>(() => (reducedMotion.value ? 
 const legendOpen = ref(!mobile.value)
 const legendCard = ref<InstanceType<typeof Card>>()
 const host = ref<HTMLElement>()
+const toolbar = ref<HTMLElement>()
 const tileError = ref(false)
 const pinRetry = ref<'idle' | 'loading' | 'failed'>('idle')
 const retryingTiles = ref(false)
@@ -172,15 +173,25 @@ function renderGis() {
     const boundaryPopup = batasDusun && !gis.selected.value.includes('dusun-demografi')
     const companionCode = code === 'dusun-demografi' ? 'dusun-komoditas' : code === 'dusun-komoditas' ? 'dusun-demografi' : undefined
     const companion = companionCode && gis.selected.value.includes(companionCode) ? gis.datasets.value[companionCode] : undefined
+    const legend = gisLegend(definition.id)
     const options: L.GeoJSONOptions & L.PathOptions = {
       pane: gisPane(definition.id),
       renderer: definition.id === 'kerentanan-fisik' || definition.id === 'rumah' ? gisPolygonRenderer : undefined,
       style: (feature) => gisStyle(definition.id, feature),
-      pointToLayer: (feature, latlng) =>
-        L.circleMarker(latlng, {
+      pointToLayer: (feature, latlng) => {
+        const point = definition.id === 'jalur-evakuasi' ? evacuationStyle(feature) : legend[0]
+        if (point?.symbol !== 'point') return L.circleMarker(latlng, { pane: 'gis-points', radius: 7 })
+        const icon = document.createElement('i')
+        icon.className = `ri-${point.icon}-line`
+        icon.setAttribute('aria-hidden', 'true')
+        icon.style.backgroundColor = point.color
+        const name = feature.properties?.name ?? feature.properties?.Nama
+        return L.marker(latlng, {
           pane: 'gis-points',
-          radius: feature.properties?.kind === 'tea' ? 9 : 7,
-        }),
+          title: typeof name === 'string' && name ? `${point.label} · ${name}` : point.label,
+          icon: L.divIcon({ className: 'gis-point-marker', html: icon, iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -12] }),
+        })
+      },
       onEachFeature: (feature, featureLayer) => {
         const name = feature.properties?.['NAMA DUSUN']
         if (batasDusun && typeof name === 'string' && name) {
@@ -190,6 +201,8 @@ function renderGis() {
         }
         featureLayer.bindPopup(
           () => {
+            const popup = featureLayer.getPopup()
+            if (popup && toolbar.value) popup.options.autoPanPaddingTopLeft = L.point(12, toolbar.value.offsetHeight + 24)
             if (progeo) {
               const related =
                 companion?.kind === 'geojson'
@@ -198,12 +211,8 @@ function renderGis() {
               if (boundaryPopup) return related ? progeoPopup('dusun-komoditas', related) : progeoPopup('batas-dusun', feature)
               return progeoPopup(code, feature, related)
             }
-            const content = document.createElement('section')
-            const heading = document.createElement('h2')
-            heading.textContent = evacuationStyle(feature)?.label ?? definition.label
-            heading.className = 'font-semibold'
-            content.append(heading)
-            const fields = [
+            const fields: [string, unknown][] = []
+            const labels = [
               ['hazardClass', 'Kelas bahaya'],
               ['vulnerabilityClass', 'Kelas kerentanan'],
               ['landUse', 'Penggunaan lahan'],
@@ -212,16 +221,13 @@ function renderGis() {
               ['parcelId', 'ID persil'],
               ['name', 'Nama'],
             ]
-            for (const [key, label] of fields) {
+            for (const [key, label] of labels) {
               const value = feature.properties?.[key]
-              if (value === null || value === undefined) continue
-              const line = document.createElement('p')
-              line.textContent = `${label}: ${String(value)}`
-              content.append(line)
+              if (value !== null && value !== undefined) fields.push([label, value])
             }
-            return content
+            return gisFeaturePopup(evacuationStyle(feature)?.label ?? definition.label, fields)
           },
-          progeo ? { maxWidth: 360, maxHeight: 380 } : undefined
+          { className: 'location-popup gis-popup', autoPanPaddingBottomRight: L.point(12, 52) }
         )
       },
     }
@@ -427,7 +433,7 @@ onBeforeUnmount(() => {
       </defs>
     </svg>
     <div ref="host" class="absolute inset-0 z-0" aria-label="Location map" />
-    <div class="map-toolbar absolute inset-x-0 top-0 z-[500] px-5 py-5 text-on-surface sm:px-7 sm:py-6">
+    <div ref="toolbar" class="map-toolbar absolute inset-x-0 top-0 z-[500] px-5 py-5 text-on-surface sm:px-7 sm:py-6">
       <div class="map-atmosphere pointer-events-none absolute inset-x-0 -bottom-16 top-0" aria-hidden="true">
         <div />
         <div />
@@ -511,11 +517,17 @@ onBeforeUnmount(() => {
                   <ul class="mt-1 space-y-1">
                     <li v-for="entry in mapGisLegend(layer)" :key="entry.label" class="flex items-center gap-2">
                       <span
+                        v-if="entry.symbol === 'point'"
+                        aria-hidden="true"
+                        class="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-white"
+                        :style="{ backgroundColor: entry.color }"
+                      >
+                        <Icon :name="entry.icon" size="sm" />
+                      </span>
+                      <span
+                        v-else
                         class="shrink-0 border"
-                        :class="[
-                          entry.symbol === 'point' ? 'size-3 rounded-full' : entry.symbol === 'line' ? 'h-1 w-5 rounded-full' : 'h-3 w-5 rounded-sm',
-                          entry.symbol === 'outline' && 'border-dashed',
-                        ]"
+                        :class="[entry.symbol === 'line' ? 'h-1 w-5 rounded-full' : 'h-3 w-5 rounded-sm', entry.symbol === 'outline' && 'border-dashed']"
                         :style="{
                           backgroundColor: entry.symbol === 'outline' || layer.id === 'persil-tanah' || layer.id === 'batas-administrasi' ? 'transparent' : entry.color,
                           borderColor: entry.color,
@@ -770,6 +782,18 @@ onBeforeUnmount(() => {
   background: #1a73e8;
   box-shadow: 0 1px 4px #0005;
 }
+.gis-point-marker i {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border: 2px solid white;
+  border-radius: 50%;
+  color: white;
+  font-size: 1rem;
+  line-height: 1;
+  box-shadow: 0 2px 5px #0005;
+}
 .ews-unknown-icon {
   display: grid;
   place-items: center;
@@ -789,6 +813,60 @@ onBeforeUnmount(() => {
 }
 .location-popup a.leaflet-popup-close-button {
   color: rgb(var(--md-sys-color-on-surface));
+}
+.gis-popup .leaflet-popup-content-wrapper {
+  @apply rounded-2xl bg-surface-container;
+  padding: 0;
+  overflow: hidden;
+  text-align: start;
+}
+.gis-popup .leaflet-popup-tip {
+  @apply bg-surface-container;
+}
+.gis-popup .leaflet-popup-content {
+  @apply text-sm;
+  width: min(20rem, calc(100cqw - 1.5rem)) !important;
+  margin: 0;
+  font-family: 'Geist Sans', ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.gis-popup-title {
+  @apply px-4 py-3 pr-14 text-base font-semibold;
+}
+.gis-popup a.leaflet-popup-close-button {
+  @apply right-1 top-1 grid size-9 place-items-center rounded-full text-xl leading-none hover:bg-on-surface/[8%] focus-visible:outline focus-visible:outline-primary;
+}
+.gis-popup-body {
+  @apply border-t border-outline-variant/50 px-4 pb-3;
+  max-height: min(22rem, max(8rem, calc(100dvh - 12rem)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gis-popup-row {
+  @apply grid items-start gap-x-3 border-b border-outline-variant/50 py-2;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+.gis-popup-row dt {
+  @apply text-on-surface-variant;
+}
+.gis-popup-row dd {
+  @apply text-end font-medium tabular-nums;
+}
+.gis-popup-row-stacked {
+  @apply grid-cols-1 gap-y-1;
+}
+.gis-popup-row-stacked dd {
+  @apply text-start;
+}
+.gis-popup-gallery {
+  @apply mt-3 grid grid-cols-3 gap-2 text-xs;
+}
+.gis-popup-gallery figcaption {
+  @apply mt-1 font-medium;
+}
+.gis-popup-gallery a {
+  @apply block rounded-lg focus-visible:outline focus-visible:outline-primary;
 }
 .public-map-viewport .location-map {
   --map-mobile-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);

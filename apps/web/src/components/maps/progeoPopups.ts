@@ -1,5 +1,5 @@
 import type { Feature } from 'geojson'
-import type { ProgeoCode } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+import { progeoDatasets, type ProgeoCode } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
 import { commodityPhotos } from '@/assets/commodities/photos'
 
 const labels: Readonly<Record<string, string>> = {
@@ -45,65 +45,62 @@ function addFruitPhotos(content: HTMLElement, value: unknown) {
   if (!photos.length) return
 
   const gallery = document.createElement('section')
-  gallery.className = 'mt-3 grid grid-cols-2 gap-2'
+  gallery.className = 'gis-popup-gallery'
   gallery.setAttribute('aria-label', 'Foto komoditas buah')
-  const credits = document.createElement('details')
-  credits.className = 'mt-2 text-xs'
-  const summary = document.createElement('summary')
-  summary.textContent = 'Kredit foto'
-  const creditList = document.createElement('ul')
-  creditList.className = 'mt-1 space-y-1'
   for (const { fruit, photo } of photos) {
     const label = fruit.charAt(0).toUpperCase() + fruit.slice(1)
     const figure = document.createElement('figure')
+    const source = document.createElement('a')
+    source.href = photo.source
+    source.target = '_blank'
+    source.setAttribute('aria-label', `Sumber foto ${label}`)
     const image = document.createElement('img')
     image.src = photo.url
-    image.alt = label
+    image.alt = ''
     image.loading = 'lazy'
-    image.className = 'aspect-[4/3] w-full rounded object-cover'
+    image.className = 'aspect-[4/3] w-full rounded-lg object-cover'
     const caption = document.createElement('figcaption')
     caption.textContent = label
-    figure.append(image, caption)
+    source.append(image)
+    figure.append(source, caption)
     gallery.append(figure)
-
-    const item = document.createElement('li')
-    const link = document.createElement('a')
-    link.href = photo.source
-    link.textContent = `${label} · ${photo.author}`
-    item.append(link, ' · ')
-    if (photo.licenseUrl) {
-      const license = document.createElement('a')
-      license.href = photo.licenseUrl
-      license.textContent = photo.license
-      item.append(license)
-    } else {
-      item.append(photo.license)
-    }
-    creditList.append(item)
   }
-  credits.append(summary, creditList)
-  content.append(gallery, credits)
+  content.append(gallery)
+}
+
+export function gisFeaturePopup(title: string, fields: [string, unknown][], fruits?: unknown) {
+  const content = document.createElement('section')
+  const heading = document.createElement('h2')
+  heading.textContent = title
+  heading.className = 'gis-popup-title'
+  const body = document.createElement('div')
+  body.className = 'gis-popup-body'
+  const details = document.createElement('dl')
+  for (const [label, value] of fields) {
+    const row = document.createElement('div')
+    row.className = typeof value === 'string' && value.length > 24 ? 'gis-popup-row gis-popup-row-stacked' : 'gis-popup-row'
+    const term = document.createElement('dt')
+    term.textContent = label
+    const description = document.createElement('dd')
+    description.textContent = formatAttribute(value)
+    row.append(term, description)
+    details.append(row)
+  }
+  content.append(heading)
+  if (fields.length) {
+    body.append(details)
+    addFruitPhotos(body, fruits)
+    content.append(body)
+  }
+  return content
 }
 
 export function progeoPopup(code: ProgeoCode | 'batas-dusun', feature: Feature, companion?: Feature) {
   const properties: Record<string, unknown> =
     code === 'batas-dusun' ? { 'NAMA DUSUN': feature.properties?.['NAMA DUSUN'], RW: feature.properties?.RW } : { ...companion?.properties, ...feature.properties }
-  const content = document.createElement('section')
-  const heading = document.createElement('h2')
-  heading.textContent = String(properties['NAMA DUSUN'] ?? properties.Nama ?? (code === 'batas-dusun' ? 'Batas Dusun' : code))
-  heading.className = 'font-semibold'
-  const details = document.createElement('dl')
-  details.className = 'mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-1'
-  for (const [field, label] of Object.entries(labels)) {
-    if (!(field in properties)) continue
-    const term = document.createElement('dt')
-    term.className = 'font-medium'
-    term.textContent = label
-    const description = document.createElement('dd')
-    description.textContent = formatAttribute(properties[field])
-    details.append(term, description)
-  }
-  content.append(heading, details)
-  addFruitPhotos(content, properties.BUAH)
-  return content
+  const title = properties['NAMA DUSUN'] ?? properties.Nama ?? progeoDatasets.find((dataset) => dataset.code === code)?.name ?? 'Batas Dusun'
+  const fields = Object.entries(labels)
+    .filter(([field]) => field in properties)
+    .map(([field, label]): [string, unknown] => [label, properties[field]])
+  return gisFeaturePopup(String(title), fields, properties.BUAH)
 }

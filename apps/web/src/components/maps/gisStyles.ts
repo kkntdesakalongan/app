@@ -1,5 +1,6 @@
 import type { Feature } from 'geojson'
 import type { PathOptions } from 'leaflet'
+import type Icon from '@southneuhof/loom/components/base/Icon.vue'
 import {
   evacuationKinds,
   evacuationSupportingDatasets,
@@ -11,12 +12,25 @@ import {
   type ProgeoCode,
 } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
 
+type PointDataset = Extract<(typeof progeoDatasets | typeof evacuationSupportingDatasets)[number], { geometry: 'point' }>['code']
+type IconName = InstanceType<typeof Icon>['$props']['name']
+type LegendEntry = { label: string; color: string } & ({ symbol: 'point'; icon: IconName } | { symbol?: 'line' | 'outline' })
+
 const evacuationStyles = {
   'longsor-tes': { label: 'Rute dari longsor ke TES', color: '#c2410c', symbol: 'line' },
   'tes-tea': { label: 'Rute dari TES ke TEA', color: '#1d4ed8', symbol: 'line' },
-  tes: { label: 'Titik Evakuasi Sementara (TES)', color: '#047857', symbol: 'point' },
-  tea: { label: 'Titik Evakuasi Akhir (TEA)', color: '#7e22ce', symbol: 'point' },
-} satisfies Record<(typeof evacuationKinds)[number], { label: string; color: string; symbol: 'line' | 'point' }>
+  tes: { label: 'Titik Evakuasi Sementara (TES)', color: '#047857', symbol: 'point', icon: 'flag' },
+  tea: { label: 'Titik Evakuasi Akhir (TEA)', color: '#7e22ce', symbol: 'point', icon: 'home-heart' },
+} satisfies Record<(typeof evacuationKinds)[number], LegendEntry>
+
+const pointIcons = {
+  'rambu-jalur-evakuasi': 'signpost',
+  'rambu-peringatan': 'alarm-warning',
+  'titik-longsor': 'landscape',
+  masjid: 'moon-clear',
+  posyandu: 'parent',
+  puskesmas: 'hospital',
+} satisfies Record<PointDataset, IconName>
 
 export function evacuationStyle(feature?: Feature) {
   const kind = evacuationKinds.find((value) => value === feature?.properties?.kind)
@@ -58,16 +72,22 @@ export function gisPane(id: string) {
   return 'gis-polygons'
 }
 
-export function gisLegend(id: string): { label: string; color: string; symbol?: 'line' | 'point' | 'outline' }[] {
+export function gisLegend(id: string): LegendEntry[] {
   if (id === 'batas-dusun') return [{ label: 'Batas Dusun', color: '#9a3412', symbol: 'outline' }]
   if (id === 'jalur-evakuasi') return Object.values(evacuationStyles)
   if (id === 'bahaya' || vulnerabilityDatasets.some(({ code }) => code === id)) return hazardLegend
   if (id === 'penggunaan-lahan') return landUseLegend
   if (id === 'estimasi-penduduk') return populationLegend
   const progeo = progeoDatasets.find(({ code }) => code === id)
-  if (progeo) return [{ label: progeo.name, color: progeoColors[progeo.code], symbol: progeo.geometry === 'point' ? 'point' : undefined }]
+  if (progeo) {
+    const entry = { label: progeo.name, color: progeoColors[progeo.code] }
+    return [progeo.geometry === 'point' ? { ...entry, symbol: 'point', icon: pointIcons[progeo.code] } : entry]
+  }
   const supporting = evacuationSupportingDatasets.find(({ code }) => code === id)
-  if (supporting) return [{ label: supporting.name, color: supportingColors[supporting.code], symbol: supporting.geometry === 'polygon' ? undefined : supporting.geometry }]
+  if (supporting) {
+    const entry = { label: supporting.name, color: supportingColors[supporting.code] }
+    return [supporting.geometry === 'point' ? { ...entry, symbol: 'point', icon: pointIcons[supporting.code] } : { ...entry, symbol: supporting.geometry === 'line' ? 'line' : undefined }]
+  }
   return [
     {
       label: id === 'area-longsor' ? 'Area longsor' : id === 'area-terdampak' ? 'Area terdampak' : 'Batas persil',
