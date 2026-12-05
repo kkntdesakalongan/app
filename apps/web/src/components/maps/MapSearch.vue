@@ -103,7 +103,7 @@ watch(query, () => {
               variant="text"
               v-bind="{ id: `${listId}-${index}`, role: 'option', tabindex: -1, 'aria-selected': active === index }"
               class="h-auto min-h-10 w-full justify-start rounded-xl px-3 py-1 text-left [&>span:nth-child(2)]:min-w-0"
-              :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface'"
+              :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container-low text-on-surface'"
               @mousedown.prevent
               @click="select(result)"
             >
@@ -148,6 +148,7 @@ watch(query, () => {
 
 <style scoped>
 .map-search-options {
+  @apply bg-surface-container-low;
   max-height: clamp(3rem, calc(100dvh - var(--map-keyboard-offset, 0px) - 15rem), 16rem);
   border-radius: calc(var(--map-drawer-overlap) - 0.375rem) calc(var(--map-drawer-overlap) - 0.375rem) 0 0;
 }
