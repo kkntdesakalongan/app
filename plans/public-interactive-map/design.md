@@ -50,6 +50,11 @@ The public map extends into mobile safe areas, while toolbar and map controls st
 
 On desktop, put the zoom buttons at the bottom left. Put the legend and layers icon side by side at the bottom right, with the legend first. Limit the desktop legend width to 16 rem. On mobile, hide the zoom buttons and put the same controls in a bottom toolbar. The mobile legend starts closed. Close an open legend when the user clicks outside its card. Match the height of the legend toggle and layers icon button to the refresh button. Keep refresh above the layers button when the legend opens. Expand the layers panel from its stationary button and fade the contents separately, as in the mobile navigation menu. Morph the layers icon into the close icon at the same position. Give the panel a soft shadow and match its corner radius to the close button. Align the Map layers title with the close icon in the bottom row. Let the open panel cover refresh and keep the rest of the map interactive.
 
+Each visit to `/map` opens the Kalongan WebGIS welcome dialog over the map.
+Show the existing logo, the application name, and one line about the map.
+Buat Laporan opens the report form. Lihat Peta or Escape dismisses the
+dialog. Animate the entrance and exit unless the user prefers reduced motion.
+
 Suppress browser page zoom from touch gestures across the app. Keep map zoom and drag panning available.
 
 Place the location prompt in the row above the legend and layers controls. Use the solid secondary color on the location button. The refresh error button keeps its width at the right. The prompt takes the space remaining in the row. Let the legend open over the row. Use the browser permission prompt after the viewer selects the location action. Start position updates immediately if the browser already allows access.

@@ -36,10 +36,10 @@ describe('HTTP route contract', () => {
     for (const path of ['/me', '/files', '/users/list', '/roles/list', '/permissions/list']) {
       expect((await app.request(`/api${path}`)).status).toBe(401)
     }
-    expect((await app.request('/api/gis-data/tile-upload/intersection-13', {
+    expect((await app.request('/api/gis-data/tile-upload/intersection', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename: 'intersection-13.pmtiles' }),
+      body: JSON.stringify({ filename: 'intersection.pmtiles' }),
     })).status).toBe(401)
   })
 })

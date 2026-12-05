@@ -87,6 +87,7 @@ test('places a pin and shows it on both full-area maps', async ({ authenticatedP
     await navigateWithoutMapFlash(page, /Disaster reports$/)
     await expect(page.getByRole('heading', { name: 'Disaster reports', exact: true })).toBeVisible()
     await page.goto('/map')
+    await page.getByRole('dialog', { name: 'Kalongan WebGIS' }).getByRole('button', { name: 'Lihat Peta', exact: true }).click()
     const publicMap = page.locator('.leaflet-container')
     await expect(publicMap).toBeVisible()
     const bounds = await publicMap.boundingBox()

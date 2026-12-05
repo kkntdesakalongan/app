@@ -60,18 +60,15 @@ export const progeoProperties = {
   puskesmas: facilityProperties.extend({ NO: z.boolean() }),
 } satisfies Record<ProgeoCode, z.ZodObject>;
 
-export const intersectionDatasets = ([4, 6, 7, 9, 11, 13] as const).map((number) => ({
-  code: `intersection-${number}` as const,
-  name: `Interseksi ${number}`,
-}));
+const intersectionDataset = { code: "intersection", name: "Interseksi" } as const;
 
-export type GisTileCode = (typeof intersectionDatasets)[number]["code"];
+export type GisTileCode = typeof intersectionDataset.code;
 export function isGisTileDataset(code: string): code is GisTileCode {
-  return intersectionDatasets.some((dataset) => dataset.code === code);
+  return code === intersectionDataset.code;
 }
 
 export const gisTileMetadataSchema = z.object({
-  dataset_code: z.enum(intersectionDatasets.map(({ code }) => code)),
+  dataset_code: z.literal(intersectionDataset.code),
   source_field: z.literal("KELAS"),
   source_features: z.int().positive().max(2147483647),
   legend: z.array(z.object({
@@ -91,7 +88,7 @@ export const gisDatasets = [
   { code: "area-terdampak", name: "Area Terdampak", layers: ["area-terdampak"] },
   { code: "persil-tanah", name: "Persil Tanah", layers: ["persil-tanah"] },
   { code: "jalur-evakuasi", name: "Jalur Evakuasi", layers: ["jalur-evakuasi"] },
-  ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets, ...intersectionDatasets, ...progeoDatasets].map(({ code, name }) => ({
+  ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets, intersectionDataset, ...progeoDatasets].map(({ code, name }) => ({
     code,
     name,
     layers: code === "dusun-demografi" ? (["dusun-demografi", "batas-dusun"] as const) : ([code] as const),

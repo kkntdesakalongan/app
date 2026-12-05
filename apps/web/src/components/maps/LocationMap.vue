@@ -491,7 +491,7 @@ onBeforeUnmount(() => {
             </Tooltip>
           </div>
         </div>
-        <Card ref="legendCard" variant="elevated" color="surfaceContainer" class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none">
+        <Card ref="legendCard" variant="elevated" color="surfaceContainer" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none">
           <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
             <CollapsibleTrigger
               class="group flex min-h-10 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]"
@@ -592,6 +592,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .location-map {
+  container-type: inline-size;
   --map-controls-bottom: var(--map-mobile-controls-bottom, calc(var(--mobile-navigation-pill-height, 56px) + env(safe-area-inset-bottom, 0px) + 1.75rem));
   --map-controls-left: max(1rem, env(safe-area-inset-left, 0px));
   --map-controls-right: max(1rem, env(safe-area-inset-right, 0px));
@@ -602,7 +603,7 @@ onBeforeUnmount(() => {
   right: var(--map-controls-right);
 }
 .map-layers {
-  --map-layers-width: min(16rem, calc(100vw - var(--map-controls-left) - var(--map-controls-right)));
+  --map-layers-width: calc(100cqw - var(--map-controls-left) - var(--map-controls-right));
   --map-layers-height: min(20rem, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 5rem));
 }
 .map-layers-button {
