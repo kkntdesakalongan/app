@@ -4,8 +4,8 @@ import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, DialogContent,
 import Button from '@southneuhof/loom/components/base/Button.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import Tooltip from '@southneuhof/loom/components/base/Tooltip.vue'
-import { breakpointsTailwind, onClickOutside, useBreakpoints, usePermission, useSupported } from '@vueuse/core'
-import { computed, inject, nextTick, onMounted, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { breakpointsTailwind, onClickOutside, useBreakpoints, useEventListener, usePermission, useSupported } from '@vueuse/core'
+import { computed, inject, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { motion, useReducedMotion, type $Transition } from 'motion-v'
 import { directive as vTippy } from 'vue-tippy'
 import * as L from 'leaflet'
@@ -17,12 +17,14 @@ import { routeLeaveCleanup } from '@/components/routing/routeTransition'
 import { rpc } from '@/framework/rpc'
 import { evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
 import GisLayerPicker from './GisLayerPicker.vue'
+import MapSearch, { type MapSearchItem } from './MapSearch.vue'
 import { gisLayers, useGisLayers } from './useGisLayers'
 import { GisRasterTiles } from './gisRasterTiles'
 import { gisFeaturePopup, progeoPopup } from './progeoPopups'
 import type { EwsFilters } from './ewsFilters'
 import { kalonganBoundingBox, useEwsStations, type EwsStation } from './useEwsStations'
 import { useCollection, type CollectionLoadContext } from '@southneuhof/loom'
+const { publicMap = false } = defineProps<{ publicMap?: boolean }>()
 const kalonganCenter = L.latLng(-7.13528, 110.44667)
 const dusunLabelMinZoom = 13
 const pinSchema = mapPinsSelectSchema.pick({ id: true, name: true, description: true, latitude: true, longitude: true })
@@ -38,6 +40,7 @@ const { stations, state: ewsState, errorMessage: ewsError, retry: retryEws } = u
 const detectionFillId = useId()
 const deferCleanup = inject(routeLeaveCleanup, (cleanup) => cleanup())
 const mobile = useBreakpoints(breakpointsTailwind).smaller('lg')
+const mobilePublic = computed(() => publicMap && mobile.value)
 const layersOpen = ref(false)
 const layersAnchor = ref<HTMLElement>()
 const MotionPath = motion.path
@@ -47,6 +50,25 @@ const legendOpen = ref(!mobile.value)
 const legendCard = ref<InstanceType<typeof Card>>()
 const host = ref<HTMLElement>()
 const toolbar = ref<HTMLElement>()
+const mobileAttribution = ref<HTMLElement>()
+const keyboardOffset = ref(0)
+const pinSearch = shallowRef<MapSearchItem[]>([])
+const stationSearch = shallowRef<MapSearchItem[]>([])
+const gisSearch = shallowRef<MapSearchItem[]>([])
+const searchItems = computed(() => [
+  ...gisSearch.value,
+  ...pinSearch.value,
+  ...stationSearch.value,
+  ...gisLayers
+    .filter((layer) => gis.available.value.includes(layer.code))
+    .map((layer): MapSearchItem => ({
+      id: `layer:${layer.id}`,
+      title: layer.label,
+      detail: 'Lapisan peta',
+      icon: 'stack',
+      select: () => focusGisLayer(layer),
+    })),
+])
 const tileError = ref(false)
 const pinRetry = ref<'idle' | 'loading' | 'failed'>('idle')
 const retryingTiles = ref(false)
@@ -98,6 +120,7 @@ let ewsLayers: L.LayerGroup | undefined
 let observer: ResizeObserver | undefined
 let gisGroup: L.LayerGroup | undefined
 let gisPolygonRenderer: L.Canvas | undefined
+const vectorLayers = new Map<string, L.GeoJSON>()
 let gisToggleSequence = 0
 let locationWatch: number | undefined
 let locationMarker: L.Marker | undefined
@@ -152,9 +175,42 @@ async function toggleGisLayer(id: string, code: string) {
   const zoom = map.getBoundsZoom(bounds, false, L.point(48, 48))
   map.setView(bounds.getCenter(), Math.max(header.minZoom, Math.min(zoom, header.maxZoom)), { animate: false })
 }
+function focusBounds(bounds: L.LatLngBounds, maxZoom: number) {
+  if (!map || !bounds.isValid()) return
+  map.fitBounds(bounds, {
+    maxZoom,
+    paddingTopLeft: L.point(20, (toolbar.value?.offsetHeight ?? 64) + 16),
+    paddingBottomRight: L.point(20, 112),
+    animate: false,
+  })
+}
+async function focusGisLayer(layer: (typeof gisLayers)[number]) {
+  if (!gis.selected.value.includes(layer.id)) await toggleGisLayer(layer.id, layer.code)
+  if (!gis.selected.value.includes(layer.id)) return
+  const overlay = gis.datasets.value[layer.code]
+  if (overlay?.kind === 'tiles') {
+    focusBounds(overlay.data.bounds, overlay.data.header.maxZoom)
+    return
+  }
+  const bounds = vectorLayers.get(layer.id)?.getBounds()
+  if (bounds) focusBounds(bounds, 17)
+}
+function focusFeature(layer: L.Layer) {
+  if (!map?.hasLayer(layer)) return
+  if (layer instanceof L.Marker) {
+    map.setView(layer.getLatLng(), Math.max(16, map.getZoom()), { animate: false })
+    layer.openPopup()
+  } else if (layer instanceof L.Polygon) {
+    const bounds = layer.getBounds()
+    focusBounds(bounds, 17)
+    layer.openPopup(bounds.getCenter())
+  }
+}
 function renderGis() {
   if (!gisGroup) return
   gisGroup.clearLayers()
+  vectorLayers.clear()
+  const places = new Map<string, MapSearchItem>()
   for (const definition of gisLayers) {
     if (!gis.selected.value.includes(definition.id)) continue
     const overlay = gis.datasets.value[definition.code]
@@ -202,7 +258,10 @@ function renderGis() {
         featureLayer.bindPopup(
           () => {
             const popup = featureLayer.getPopup()
-            if (popup && toolbar.value) popup.options.autoPanPaddingTopLeft = L.point(12, toolbar.value.offsetHeight + 24)
+            if (popup && toolbar.value) {
+              popup.options.autoPanPaddingTopLeft = L.point(12, toolbar.value.offsetHeight + 24)
+              popup.options.autoPanPaddingBottomRight = L.point(12, mobilePublic.value ? 116 : 52)
+            }
             if (progeo) {
               const related =
                 companion?.kind === 'geojson'
@@ -229,10 +288,26 @@ function renderGis() {
           },
           { className: 'location-popup gis-popup', autoPanPaddingBottomRight: L.point(12, 52) }
         )
+        if (publicMap && progeo) {
+          const title = name ?? feature.properties?.Nama
+          if (typeof title !== 'string' || !title.trim()) return
+          const point = legend[0]
+          const id = `gis:${typeof name === 'string' ? name : `${code}:${title}`}`
+          const item: MapSearchItem = {
+            id,
+            title,
+            detail: typeof name === 'string' ? 'Dusun' : definition.label,
+            icon: point?.symbol === 'point' ? point.icon : 'community',
+            select: () => focusFeature(featureLayer),
+          }
+          places.set(id, item)
+        }
       },
     }
-    L.geoJSON(overlay.data, options).addTo(gisGroup)
+    const vectorLayer = L.geoJSON(overlay.data, options).addTo(gisGroup)
+    if (publicMap) vectorLayers.set(definition.id, vectorLayer)
   }
+  if (publicMap) gisSearch.value = [...places.values()]
 }
 function mapGisLegend(layer: (typeof gisLayers)[number]): ReturnType<typeof gisLegend> {
   const overlay = gis.datasets.value[layer.code]
@@ -243,6 +318,7 @@ watch([gis.selected, gis.datasets], renderGis)
 function renderPins() {
   if (!markers || !map) return
   markers?.clearLayers()
+  const places: MapSearchItem[] = []
   for (const pin of pins.value) {
     const marker = L.marker([pin.latitude, pin.longitude], {
       title: pin.name,
@@ -270,7 +346,9 @@ function renderPins() {
     const toolbarHeight = host.value?.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect().height ?? 100
     marker.bindPopup(content, { className: 'location-popup', maxWidth: 320, autoPanPaddingTopLeft: L.point(20, toolbarHeight + 20) })
     marker.addTo(markers)
+    if (publicMap) places.push({ id: `pin:${pin.id}`, title: pin.name, detail: pin.description || 'Lokasi', icon: 'map-pin', select: () => focusFeature(marker) })
   }
+  if (publicMap) pinSearch.value = places
 }
 const statusLabels: Record<EwsStation['statusCode'], string> = {
   normal: 'Normal and active',
@@ -299,6 +377,7 @@ const readings: { key: keyof EwsStation['readings']; label: string; unit: string
 function renderEws() {
   if (!ewsLayers) return
   ewsLayers.clearLayers()
+  const places: MapSearchItem[] = []
   for (const station of stations.value) {
     const iconState = iconStates[station.statusCode]
     const extension = iconState === 'warning' ? 'gif' : 'svg'
@@ -353,7 +432,16 @@ function renderEws() {
       className: 'ews-detection-range',
     }).addTo(ewsLayers)
     marker.addTo(ewsLayers)
+    if (publicMap)
+      places.push({
+        id: `ews:${station.type}:${station.name}:${station.latitude}:${station.longitude}`,
+        title: station.name,
+        detail: 'Stasiun EWS',
+        icon: 'broadcast',
+        select: () => focusFeature(marker),
+      })
   }
+  if (publicMap) stationSearch.value = places
 }
 watch(pins, renderPins)
 watch(stations, renderEws)
@@ -398,6 +486,23 @@ onMounted(() => {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map)
+  if (publicMap) {
+    const attribution = locationMap.attributionControl?.getContainer()
+    const desktopAttribution = attribution?.parentElement
+    watch(
+      mobilePublic,
+      (isMobile) => {
+        if (attribution) (isMobile ? mobileAttribution.value : desktopAttribution)?.append(attribution)
+      },
+      { immediate: true }
+    )
+    const viewport = window.visualViewport
+    if (viewport) {
+      useEventListener(viewport, ['resize', 'scroll'], () => {
+        keyboardOffset.value = viewport.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0
+      })
+    }
+  }
   tiles.on('tileerror', () => {
     tileError.value = true
     tileRetryFailed = true
@@ -423,7 +528,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="location-map absolute inset-0 isolate">
+  <div class="location-map absolute inset-0 isolate" :class="{ 'map-public-mobile': mobilePublic }">
     <svg width="0" height="0" aria-hidden="true" class="pointer-events-none absolute text-info">
       <defs>
         <radialGradient :id="detectionFillId">
@@ -439,7 +544,7 @@ onBeforeUnmount(() => {
         <div />
         <div />
       </div>
-      <div class="relative flex flex-wrap items-center justify-between gap-3">
+      <div class="map-toolbar-row relative flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-1">
           <slot />
           <Button
@@ -455,52 +560,56 @@ onBeforeUnmount(() => {
             <template #icon><Icon name="error-warning" /></template>
           </Button>
         </div>
-        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div class="map-toolbar-actions ml-auto flex flex-wrap items-center justify-end gap-2">
           <slot name="actions" />
         </div>
       </div>
+      <div v-if="publicMap" ref="mobileAttribution" class="map-mobile-attribution relative mt-2 flex justify-end empty:hidden lg:hidden" />
     </div>
     <DialogRoot v-model:open="layersOpen" :modal="false">
-      <div class="map-controls absolute flex items-end gap-2">
-        <div v-if="showLocationAction || mapError || retryingMap" class="pointer-events-none absolute inset-x-0 bottom-12 z-[500] flex items-center justify-end gap-2" :inert="layersOpen">
-          <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
-            <Button
-              type="button"
-              variant="filled"
-              class="w-full min-w-0 bg-secondary px-3 text-on-secondary after:bg-on-secondary-hover focus-visible:outline-secondary focus-visible:after:bg-on-secondary-active active:after:bg-on-secondary-active aria-disabled:bg-secondary aria-disabled:text-on-secondary"
-              :soft-disabled="locationState === 'locating'"
-              @click="locate"
-            >
-              <template #icon
-                ><span aria-hidden="true"><Icon name="crosshair" /></span
-              ></template>
-              <span class="truncate" aria-live="polite">{{ locationState === 'locating' ? 'Mencari lokasi…' : 'Izinkan lokasi' }}</span>
-            </Button>
+      <div class="map-controls absolute flex items-end gap-2" :style="mobilePublic ? { '--map-keyboard-offset': `${keyboardOffset}px` } : undefined">
+        <div class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
+          <div v-if="showLocationAction || mapError || retryingMap" class="map-helpers flex items-center justify-end gap-2" :inert="layersOpen">
+            <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
+              <Button
+                type="button"
+                variant="filled"
+                class="map-location-trigger w-full min-w-0 bg-secondary px-3 text-on-secondary after:bg-on-secondary-hover focus-visible:outline-secondary focus-visible:after:bg-on-secondary-active active:after:bg-on-secondary-active aria-disabled:bg-secondary aria-disabled:text-on-secondary"
+                :soft-disabled="locationState === 'locating'"
+                @click="locate"
+              >
+                <template #icon
+                  ><span aria-hidden="true"><Icon name="crosshair" /></span
+                ></template>
+                <span class="truncate" aria-live="polite">{{ locationState === 'locating' ? 'Mencari lokasi…' : 'Izinkan lokasi' }}</span>
+              </Button>
+            </div>
+            <div v-if="mapError || retryingMap" class="map-control-square pointer-events-auto shrink-0" :aria-busy="retryingMap">
+              <Tooltip>
+                <template #trigger>
+                  <Button
+                    type="button"
+                    kind="icon"
+                    variant="filled"
+                    color="warning"
+                    ariaLabel="Refresh map data"
+                    class="map-control-square aria-disabled:bg-warning aria-disabled:text-on-warning"
+                    :soft-disabled="retryingMap"
+                    @click="retryMap"
+                  >
+                    <template #icon><Icon name="refresh" :class="{ 'motion-safe:animate-spin': retryingMap }" /></template>
+                  </Button>
+                </template>
+                <template #content>{{ retryingMap ? 'Refreshing map data…' : mapError }}</template>
+              </Tooltip>
+            </div>
           </div>
-          <div v-if="mapError || retryingMap" class="pointer-events-auto size-10 shrink-0" :aria-busy="retryingMap">
-            <Tooltip>
-              <template #trigger>
-                <Button
-                  type="button"
-                  kind="icon"
-                  variant="filled"
-                  color="warning"
-                  ariaLabel="Refresh map data"
-                  class="aria-disabled:bg-warning aria-disabled:text-on-warning"
-                  :soft-disabled="retryingMap"
-                  @click="retryMap"
-                >
-                  <template #icon><Icon name="refresh" :class="{ 'motion-safe:animate-spin': retryingMap }" /></template>
-                </Button>
-              </template>
-              <template #content>{{ retryingMap ? 'Refreshing map data…' : mapError }}</template>
-            </Tooltip>
-          </div>
+          <MapSearch v-if="mobilePublic && !legendOpen && !layersOpen" class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" />
         </div>
         <Card ref="legendCard" variant="elevated" color="surfaceContainer" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none">
           <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
             <CollapsibleTrigger
-              class="group flex min-h-10 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]"
+              class="map-legend-trigger group flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]"
             >
               <span class="flex items-center gap-2"
                 ><span aria-hidden="true" class="inline-flex text-primary"><Icon name="map-2" size="lg" /></span>Legend</span
@@ -550,7 +659,7 @@ onBeforeUnmount(() => {
             </CollapsibleContent>
           </CollapsibleRoot>
         </Card>
-        <div ref="layersAnchor" class="map-layers relative z-[500] size-10 shrink-0">
+        <div ref="layersAnchor" class="map-layers map-control-square relative z-[500] shrink-0">
           <div class="map-layers-surface pointer-events-none absolute bottom-0 right-0 overflow-hidden" :class="{ 'is-open': layersOpen }">
             <Transition name="map-layers-content">
               <DialogContent v-if="layersOpen" class="map-layers-panel absolute bottom-0 right-0 flex flex-col text-on-surface outline-none" @escape-key-down.prevent="closeLayers">
@@ -568,7 +677,14 @@ onBeforeUnmount(() => {
                 </div>
                 <footer class="flex shrink-0 items-center justify-between pl-4">
                   <DialogTitle class="text-sm font-medium leading-5">Map layers</DialogTitle>
-                  <Button type="button" kind="icon" variant="tonal" ariaLabel="Close map layers" class="map-layers-button border-0 focus-visible:outline-offset-[-3px]" @click="closeLayers" />
+                  <Button
+                    type="button"
+                    kind="icon"
+                    variant="tonal"
+                    ariaLabel="Close map layers"
+                    class="map-layers-button map-control-square border-0 focus-visible:outline-offset-[-3px]"
+                    @click="closeLayers"
+                  />
                 </footer>
               </DialogContent>
             </Transition>
@@ -580,7 +696,7 @@ onBeforeUnmount(() => {
               kind="icon"
               :variant="gis.selected.value.length ? 'tonal' : 'elevated'"
               ariaLabel="Map layers"
-              class="map-layers-button border-0 focus-visible:outline-offset-[-3px]"
+              class="map-layers-button map-control-square border-0 focus-visible:outline-offset-[-3px]"
             />
           </DialogTrigger>
           <span class="map-layers-icon" :class="layersOpen || gis.selected.value.length ? 'text-on-secondary-container' : 'text-primary'" aria-hidden="true">
@@ -610,9 +726,47 @@ onBeforeUnmount(() => {
   --map-controls-right: max(1rem, env(safe-area-inset-right, 0px));
 }
 .map-controls {
-  bottom: var(--map-controls-bottom);
+  --map-control-size: 2.5rem;
+  bottom: calc(var(--map-controls-bottom) + var(--map-keyboard-offset, 0px));
   left: var(--map-controls-left);
   right: var(--map-controls-right);
+}
+.map-control-square {
+  width: var(--map-control-size);
+  min-width: var(--map-control-size);
+  height: var(--map-control-size);
+}
+.map-location-trigger,
+.map-legend-trigger {
+  min-height: var(--map-control-size);
+}
+.map-secondary-controls {
+  bottom: calc(var(--map-control-size) + 0.5rem);
+}
+.map-public-mobile .map-controls {
+  --map-control-size: 3rem;
+}
+.map-controls:has(.map-search-card) .map-helpers {
+  visibility: hidden;
+}
+.map-public-mobile .map-legend-trigger {
+  @apply text-sm;
+}
+.map-public-mobile :deep(.gis-layer-list button) {
+  min-height: var(--map-control-size);
+  scroll-margin-top: var(--map-control-size);
+}
+.map-public-mobile :deep(.gis-layer-grid button) {
+  min-height: 4.75rem;
+}
+.map-public-mobile .map-location-warning {
+  @apply size-12 min-w-12;
+}
+@media (max-width: 379px) {
+  .map-public-mobile .map-toolbar-row,
+  .map-public-mobile .map-toolbar-actions {
+    column-gap: 0.25rem;
+  }
 }
 .map-layers {
   --map-layers-width: min(var(--map-layers-max-width, 100cqw), calc(100cqw - var(--map-controls-left) - var(--map-controls-right)));
@@ -871,10 +1025,28 @@ onBeforeUnmount(() => {
 .public-map-viewport .location-map {
   --map-mobile-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 2rem);
 }
+.public-map-viewport .location-map.map-public-mobile {
+  --map-mobile-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+}
+.map-mobile-attribution .leaflet-control-attribution {
+  @apply rounded-full bg-surface-container-low px-2 text-xs leading-5 text-on-surface-variant;
+  float: none;
+  margin: 0;
+}
+.map-mobile-attribution .leaflet-control-attribution a {
+  @apply text-on-surface-variant underline-offset-2 hover:underline;
+}
+.map-public-mobile .gis-popup a.leaflet-popup-close-button {
+  @apply size-11;
+}
 .public-map-viewport .map-toolbar {
   padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
   padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
   padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+}
+.public-map-viewport .map-public-mobile .map-toolbar {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
 }
 .location-map .leaflet-bottom {
   bottom: env(safe-area-inset-bottom, 0px);
