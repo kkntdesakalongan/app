@@ -93,28 +93,32 @@ watch(query, () => {
   <div ref="root" class="map-search relative isolate" @focusout="onFocusOut">
     <Transition name="map-drawer">
       <div v-if="expanded" class="map-search-card map-drawer">
-        <div :id="listId" role="listbox" aria-label="Hasil pencarian peta" class="map-search-options grid gap-0.5 overflow-y-auto overscroll-contain">
-          <Button
-            v-for="(result, index) in results"
-            :key="result.id"
-            type="button"
-            variant="text"
-            v-bind="{ id: `${listId}-${index}`, role: 'option', tabindex: -1, 'aria-selected': active === index }"
-            class="h-auto min-h-10 w-full justify-start rounded-xl px-3 py-1 text-left [&>span:nth-child(2)]:min-w-0"
-            :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface'"
-            @mousedown.prevent
-            @click="select(result)"
-          >
-            <template #icon><Icon :name="result.icon" size="lg" /></template>
-            <span class="min-w-0">
-              <span class="block truncate">{{ result.title }}</span>
-              <span class="block truncate text-xs font-normal text-on-surface-variant">{{ result.detail }}</span>
-            </span>
-          </Button>
+        <div class="map-drawer-mask">
+          <div class="map-drawer-surface">
+            <div :id="listId" role="listbox" aria-label="Hasil pencarian peta" class="map-search-options grid gap-0.5 overflow-y-auto overscroll-contain">
+              <Button
+                v-for="(result, index) in results"
+                :key="result.id"
+                type="button"
+                variant="text"
+                v-bind="{ id: `${listId}-${index}`, role: 'option', tabindex: -1, 'aria-selected': active === index }"
+                class="h-auto min-h-10 w-full justify-start rounded-xl px-3 py-1 text-left [&>span:nth-child(2)]:min-w-0"
+                :class="active === index ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface'"
+                @mousedown.prevent
+                @click="select(result)"
+              >
+                <template #icon><Icon :name="result.icon" size="lg" /></template>
+                <span class="min-w-0">
+                  <span class="block truncate">{{ result.title }}</span>
+                  <span class="block truncate text-xs font-normal text-on-surface-variant">{{ result.detail }}</span>
+                </span>
+              </Button>
+            </div>
+            <p v-if="!results.length" role="status" class="px-3 py-3 text-sm text-on-surface-variant">
+              {{ loading ? 'Memuat data peta…' : 'Tidak ada hasil.' }}
+            </p>
+          </div>
         </div>
-        <p v-if="!results.length" role="status" class="px-3 py-3 text-sm text-on-surface-variant">
-          {{ loading ? 'Memuat data peta…' : 'Tidak ada hasil.' }}
-        </p>
       </div>
     </Transition>
     <div class="map-search-pill map-drawer-trigger">
