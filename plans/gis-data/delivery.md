@@ -107,7 +107,7 @@ files. Large upload requests use gzip and the bucket stores complete GeoJSON.
 - The Vercel API build runs database migrations in production. The self-hosted
   deploy workflow applies migrations to its own database.
 
-## Intersection overlays
+## Interseksi
 
 Prepare one archive at a time from the repository root. Keep the source ZIP
 filename as supplied by the GIS team. Use the coverage report to check the
@@ -121,20 +121,30 @@ uv run --no-project --python 3.11 \
   INTERSECTION13_DONE.zip intersection-13.pmtiles > intersection-13-coverage.json
 ```
 
-In Settings > Data GIS, select the matching Interseksi record. Preview the
-prepared PMTiles archive, then submit it. The browser uploads the archive
-directly to the bucket. When the bucket uses a separate origin, its CORS
-configuration must allow PUT with `Content-Type` and `If-None-Match`.
+Merge the prepared archives for 4, 6, 7, 9, 11, and 13 into one file.
+Put only these six PMTiles archives in `prepared/`.
 
-The development migration added six records. The local browser proof used
-the real Intersection 13 archive and an isolated MinIO bucket. The admin form
-previewed and published it. An invalid replacement preserved the active asset.
-Both the public map and the dashboard displayed raster tiles and the `KELAS`
-legend. The existing GeoJSON form preview also passed.
+```sh
+uv run --no-project --python 3.11 --with pmtiles==3.8.1 --with pillow==13.0.0 \
+  python scripts/merge-gis-intersections.py intersection.pmtiles prepared/*.pmtiles
+```
 
-Selecting an intersection centers the map on its bounds at a zoom the
-archive supports. Chromium verified that all six intersections show colored
-pixels after selection from the default desktop and phone views.
+In Settings > Data GIS, select Interseksi. Preview `intersection.pmtiles`
+and submit it. The browser uploads the file directly to the bucket. For a
+bucket on a separate origin, allow PUT with `Content-Type` and `If-None-Match`.
+
+The migration creates the Interseksi record. Publish the merged file after
+the release starts. The toggle is unavailable until the upload succeeds.
+The earlier six rows and bucket objects remain available for recovery.
+
+The new archive preserves the source pixels at zooms 14 through 19. The
+zoom 12 and 13 tiles let the map show all six strips at an overview scale.
+The independent pixel check found zero overlapping opaque source pixels.
+
+Chromium uploaded the archive through Data GIS to an isolated MinIO bucket.
+An anonymous range read matched the original file. The public and dashboard
+maps rendered Interseksi through the Bahaya group. A keyboard check verified
+that Back preserves the selection and returns focus to the group button.
 
 ## Progeo overlays
 

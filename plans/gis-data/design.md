@@ -2,7 +2,6 @@
 
 Design: Approved
 Implementation: Current
-Intersection overlays: Approved and implemented
 
 ## Purpose and scope
 
@@ -34,6 +33,7 @@ upload metadata. Seeds insert missing records and preserve uploaded data.
 | kerentanan-lingkungan, kelas-hutan, kelas-semak | Kerentanan Lingkungan, Kelas Hutan, Kelas Semak |
 | rambu-jalur-evakuasi, rambu-peringatan, titik-longsor, jaringan-jalan, masjid, batas-administrasi | Rambu Jalur Evakuasi, Rambu Peringatan, Titik Longsor, Jaringan Jalan, Masjid, Batas Administrasi |
 | dusun-demografi | Demografi Dusun, Batas Dusun |
+| intersection | Interseksi |
 
 All records start without a file. Settings provides list, detail, and update.
 There are no create or delete operations. Existing role permissions govern
@@ -76,8 +76,13 @@ The Risiko folder has no source files.
 
 ## Map interaction
 
-Add Lapisan inside the existing bottom map filter toolbar.
-It opens one flat list of independent layer controls. Any combination is valid.
+Add Map layers to the bottom map controls. The panel spans the padded map
+width and covers the Legend control while open. Show three columns of group
+buttons. Selecting a group opens its layer list. Back returns to the grid and
+preserves the selected overlays. Use the Drive groups Batas Wilayah, Bahaya,
+Keterpaparan, Kerentanan, Jalur Evakuasi, Tanah Musnah, and Progeo.
+Fade and scale the group grid and list on change. Respect reduced motion.
+Any combination of overlays is valid.
 Unavailable datasets cannot be selected. Closing the control preserves visibility.
 Both public map and dashboard use the same map component.
 Keep existing pins, EWS controls, toolbar actions, safe areas, and navigation.
@@ -95,32 +100,33 @@ Use required API, SDK, and web checks. Run focused browser proof for conversion,
 preview, persistence, and independent map toggles. Record unavailable prerequisites
 and unverified outcomes in delivery notes. Do not add tests for standard CRUD glue.
 
-## Intersection overlays
+## Intersection overlay
 
-Add one selectable overlay for each intersection number in the GIS team's
-[`DONE` archives](https://drive.google.com/drive/folders/1Ta5YeH1qu1SbXM7ePIcc0nObB0UTy4P8).
-Use intersections 4, 6, 7, 9, 11, and 13. The two Intersection 4 archives have
-different geometry files. Use the more recently modified `INTERSECTION_4_DONE.zip`.
+Publish one Interseksi overlay from the six published intersection archives
+for 4, 6, 7, 9, 11, and 13. These archives came from the approved
+[`DONE` files](https://drive.google.com/drive/folders/1Ta5YeH1qu1SbXM7ePIcc0nObB0UTy4P8).
 
 Read `KELAS` as the land-use class. Use the existing land-use colors and show
 the source classes in the legend. Use `Tidak tersedia` for a missing class.
 Report classes with no visible pixels at the map's maximum zoom. Keep the
 same colors on both existing map views.
 
-Prepare the tiles outside the browser. Process one archive at a time and
-reproject from the shapefile's declared coordinate system. Repair invalid
-polygons and compare class coverage before publication. Package one raster
-PMTiles archive per intersection with its bounds, zoom levels, and legend.
-The map reads the tiles for its visible area and draws them below markers.
+Prepare the source tiles outside the browser. Merge their PNG tile pyramids
+into one PMTiles archive with the union bounds and a single legend. Keep their
+original pixels at zooms 14 through 19. Add nearest-neighbor overview tiles
+through zoom 12 to fit the whole layer on a narrow map. The map reads tiles
+for the visible area and draws them below markers.
 
-Keep one active archive reference per dataset in Data GIS. An authorized
-publisher uploads the prepared archive to the existing bucket. Validate the
+Keep one active archive reference for Interseksi in Data GIS. Retain the six
+old rows and objects for recovery. The public map and Data GIS list current
+catalog codes. An authorized publisher uploads the prepared archive to the
+existing bucket. Validate the
 archive and its metadata before switching the active reference. A failed
 replacement leaves the previous archive available. Public reads use bounded
 byte ranges from the active archive.
 
-Verify all selected source archives, the exact class field, and the class
-coverage at the map's maximum zoom. Check both map views with one real tileset.
+Verify the merged archive against the source pixels, feature counts, and
+legend. Check both map views with the merged archive.
 Prove that a failed replacement preserves the active archive.
 
 ## Progeo overlays

@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import Button from '@southneuhof/loom/components/base/Button.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import LocationMap from '@/components/maps/LocationMap.vue'
+import MapWelcome from '@/components/maps/MapWelcome.vue'
 import { identityStatus, loadIdentity } from '@/framework/identity'
 
 definePage({ meta: { fullBleed: true } })
+
+const welcomeOpen = ref(true)
+const mapHeading = useTemplateRef<HTMLHeadingElement>('mapHeading')
 
 const accessAction = computed(() =>
   identityStatus.value === 'authenticated' ? ({ to: { name: 'dashboard' }, label: 'Admin', icon: 'admin' } as const) : ({ to: { name: 'auth-login' }, label: 'Masuk', icon: 'login-box' } as const)
@@ -15,11 +19,17 @@ const accessAction = computed(() =>
 onMounted(() => {
   void loadIdentity().catch(() => undefined)
 })
+
+function focusMapHeading() {
+  mapHeading.value?.focus({ preventScroll: true })
+}
 </script>
 
 <template>
   <LocationMap>
-    <h1 class="text-xl font-semibold tracking-tight">WebGIS</h1>
+    <h1 ref="mapHeading" tabindex="-1" class="text-xl font-semibold tracking-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+      WebGIS
+    </h1>
     <template #actions>
       <RouterLink :to="accessAction.to" custom v-slot="{ href, navigate }">
         <Button variant="tonal" :href="href" class="map-access" @click="navigate">
@@ -37,6 +47,7 @@ onMounted(() => {
       </Button>
     </template>
   </LocationMap>
+  <MapWelcome v-model:open="welcomeOpen" @closed="focusMapHeading" />
 </template>
 
 <style scoped>
