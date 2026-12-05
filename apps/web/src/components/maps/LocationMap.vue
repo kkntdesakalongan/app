@@ -626,45 +626,43 @@ onBeforeUnmount(() => {
               </span>
             </CollapsibleTrigger>
             <CollapsibleContent class="legend-content" :class="{ 'map-drawer': publicMap }">
-              <div :class="{ 'map-drawer-mask': publicMap }">
-                <div :class="{ 'map-drawer-surface': publicMap }">
-                  <div class="legend-items space-y-2 overflow-y-auto overscroll-contain border-b border-outline-variant/50 px-3 py-2 text-xs">
-                    <section v-for="layer in gisLayers.filter((item) => gis.selected.value.includes(item.id))" :key="layer.id">
-                      <h2 class="font-medium">{{ layer.label }}</h2>
-                      <p v-if="layer.id === 'estimasi-penduduk'" class="mt-1">Estimasi berdasarkan luas permukiman.</p>
-                      <ul class="mt-1 space-y-1">
-                        <li v-for="entry in mapGisLegend(layer)" :key="entry.label" class="flex items-center gap-2">
-                          <span
-                            v-if="entry.symbol === 'point'"
-                            aria-hidden="true"
-                            class="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-white"
-                            :style="{ backgroundColor: entry.color }"
-                          >
-                            <Icon :name="entry.icon" size="sm" />
-                          </span>
-                          <span
-                            v-else
-                            class="shrink-0 border"
-                            :class="[entry.symbol === 'line' ? 'h-1 w-5 rounded-full' : 'h-3 w-5 rounded-sm', entry.symbol === 'outline' && 'border-dashed']"
-                            :style="{
-                              backgroundColor: entry.symbol === 'outline' || layer.id === 'persil-tanah' || layer.id === 'batas-administrasi' ? 'transparent' : entry.color,
-                              borderColor: entry.color,
-                            }"
-                          /><span>{{ entry.label }}</span>
-                        </li>
-                      </ul>
-                    </section>
-                    <section v-for="group in legendGroups" :key="group.type">
-                      <h2 class="font-medium">{{ typeLabels[group.type] }}</h2>
-                      <ul class="mt-1 space-y-1">
-                        <li v-for="status in group.statuses" :key="status" class="flex items-center gap-2">
-                          <img :src="`${iconBaseUrl}${group.type}-${iconStates[status]}.${status === 'warning' ? 'gif' : 'svg'}`" alt="" class="size-5 object-contain" />
-                          <span>{{ statusLabels[status] }}</span>
-                        </li>
-                      </ul>
-                    </section>
-                    <div class="flex items-center gap-2"><span aria-hidden="true" class="ews-unknown-icon size-5">?</span><span>Unknown status</span></div>
-                  </div>
+              <div :class="{ 'map-drawer-surface': publicMap }">
+                <div class="legend-items space-y-2 overflow-y-auto overscroll-contain border-b border-outline-variant/50 px-3 py-2 text-xs">
+                  <section v-for="layer in gisLayers.filter((item) => gis.selected.value.includes(item.id))" :key="layer.id">
+                    <h2 class="font-medium">{{ layer.label }}</h2>
+                    <p v-if="layer.id === 'estimasi-penduduk'" class="mt-1">Estimasi berdasarkan luas permukiman.</p>
+                    <ul class="mt-1 space-y-1">
+                      <li v-for="entry in mapGisLegend(layer)" :key="entry.label" class="flex items-center gap-2">
+                        <span
+                          v-if="entry.symbol === 'point'"
+                          aria-hidden="true"
+                          class="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-white"
+                          :style="{ backgroundColor: entry.color }"
+                        >
+                          <Icon :name="entry.icon" size="sm" />
+                        </span>
+                        <span
+                          v-else
+                          class="shrink-0 border"
+                          :class="[entry.symbol === 'line' ? 'h-1 w-5 rounded-full' : 'h-3 w-5 rounded-sm', entry.symbol === 'outline' && 'border-dashed']"
+                          :style="{
+                            backgroundColor: entry.symbol === 'outline' || layer.id === 'persil-tanah' || layer.id === 'batas-administrasi' ? 'transparent' : entry.color,
+                            borderColor: entry.color,
+                          }"
+                        /><span>{{ entry.label }}</span>
+                      </li>
+                    </ul>
+                  </section>
+                  <section v-for="group in legendGroups" :key="group.type">
+                    <h2 class="font-medium">{{ typeLabels[group.type] }}</h2>
+                    <ul class="mt-1 space-y-1">
+                      <li v-for="status in group.statuses" :key="status" class="flex items-center gap-2">
+                        <img :src="`${iconBaseUrl}${group.type}-${iconStates[status]}.${status === 'warning' ? 'gif' : 'svg'}`" alt="" class="size-5 object-contain" />
+                        <span>{{ statusLabels[status] }}</span>
+                      </li>
+                    </ul>
+                  </section>
+                  <div class="flex items-center gap-2"><span aria-hidden="true" class="ews-unknown-icon size-5">?</span><span>Unknown status</span></div>
                 </div>
               </div>
             </CollapsibleContent>
@@ -1032,20 +1030,11 @@ onBeforeUnmount(() => {
   @apply relative z-10 rounded-full bg-surface-container-highest text-base font-normal text-on-surface shadow-md;
 }
 .map-drawer {
-  @apply absolute inset-x-0 overflow-hidden text-on-surface shadow-lg;
+  @apply absolute inset-x-0 overflow-hidden bg-surface-container-low text-on-surface shadow-lg;
   bottom: var(--map-drawer-overlap);
   border-radius: var(--map-drawer-overlap) var(--map-drawer-overlap) 0 0;
 }
-.map-drawer:not([hidden]) {
-  display: grid;
-  grid-template-rows: 1fr;
-}
-.map-drawer-mask {
-  min-height: 0;
-  overflow: hidden;
-}
 .map-drawer-surface {
-  @apply bg-surface-container-low;
   padding: 0.375rem 0.375rem calc(var(--map-drawer-overlap) + 0.375rem);
 }
 .map-drawer .legend-items {
@@ -1058,21 +1047,27 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: no-preference) {
   .map-drawer-enter-active,
   .map-drawer[data-state='open'] {
-    animation: map-drawer-up 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: map-drawer-up 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .map-drawer-leave-active,
   .map-drawer[data-state='closed'] {
-    animation: map-drawer-down 240ms cubic-bezier(0.64, 0, 0.78, 0) both;
+    animation: map-drawer-down 240ms cubic-bezier(0.64, 0, 0.78, 0) forwards;
   }
 }
 @keyframes map-drawer-up {
   from {
-    grid-template-rows: 0fr;
+    height: 0;
+  }
+  to {
+    height: var(--map-drawer-height, var(--reka-collapsible-content-height));
   }
 }
 @keyframes map-drawer-down {
+  from {
+    height: var(--map-drawer-height, var(--reka-collapsible-content-height));
+  }
   to {
-    grid-template-rows: 0fr;
+    height: 0;
   }
 }
 .map-attribution .leaflet-control-attribution {
