@@ -752,7 +752,7 @@ onBeforeUnmount(() => {
   visibility: hidden;
 }
 .map-layers {
-  --map-layers-width: min(var(--map-layers-max-width, 100cqw), calc(100cqw - var(--map-controls-left) - var(--map-controls-right)));
+  --map-layers-width: var(--map-toolbar-width, calc(100cqw - var(--map-controls-left) - var(--map-controls-right)));
   --map-layers-height: min(20rem, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 5rem));
 }
 .map-layers-button {
@@ -807,10 +807,9 @@ onBeforeUnmount(() => {
     --map-controls-right: max(0.75rem, env(safe-area-inset-right, 0px));
   }
   .map-controls {
+    --map-toolbar-width: calc(16rem + 0.5rem + var(--map-control-size));
     left: auto;
-  }
-  .map-layers {
-    --map-layers-max-width: 30rem;
+    width: var(--map-toolbar-width);
   }
   .legend-items {
     max-height: min(26rem, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 14rem));
