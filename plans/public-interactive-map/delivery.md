@@ -221,5 +221,6 @@ desktop header, attribution placement, and closed toolbar dimensions in the
 first release.
 
 The public desktop map now shows the same logo, Masuk icon, attribution, and
-search field as mobile. Chromium verified desktop search with the legend open at
-1440 px and 1024 px, and measured 40 px desktop and 48 px mobile toolbar controls.
+search field as mobile. Chromium verified that opening and closing the legend
+keeps search in the same row above the Legend bar. It measured 40 px desktop
+and 48 px mobile toolbar controls.
