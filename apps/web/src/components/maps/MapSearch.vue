@@ -158,13 +158,6 @@ watch(query, () => {
 .map-drawer-surface {
   padding: 0;
 }
-.map-search-pill:focus-within {
-  @apply bg-surface-container-high;
-}
-.map-search-card[data-state='open'] + .map-search-pill {
-  border-radius: 0 0 var(--map-drawer-overlap) var(--map-drawer-overlap);
-  box-shadow: none;
-}
 .map-search-card[data-state='open'] + .map-search-pill::before {
   @apply pointer-events-none absolute inset-x-0 bg-surface-container-low content-[''];
   bottom: 100%;
@@ -173,9 +166,6 @@ watch(query, () => {
 @media (prefers-reduced-motion: no-preference) {
   .map-search-result-size {
     transition: height 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .map-search-pill {
-    transition: border-radius 180ms ease;
   }
 }
 .map-search-options {
