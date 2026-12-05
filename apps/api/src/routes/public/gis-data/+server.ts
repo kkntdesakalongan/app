@@ -1,15 +1,15 @@
 import { defineRoute } from "@southneuhof/sprindle";
-import { isNotNull } from "drizzle-orm";
+import { and, inArray, isNotNull } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { gisRecord } from "../../../gis/records";
 import { gisData } from "../../(authenticated)/gis-data/gis-data.table";
-import { isGisTileDataset } from "../../(authenticated)/gis-data/schema";
+import { gisDatasetCodes, isGisTileDataset } from "../../(authenticated)/gis-data/schema";
 export const GET = defineRoute({
   action: async ({ c }) => {
     const rows = await getDb()
       .select()
       .from(gisData)
-      .where(isNotNull(gisData.assetKey))
+      .where(and(inArray(gisData.code, gisDatasetCodes), isNotNull(gisData.assetKey)))
       .orderBy(gisData.code);
     const baseUrl = new URL(c.req.url);
     if (c.req.header("x-forwarded-proto") === "https") baseUrl.protocol = "https:";
