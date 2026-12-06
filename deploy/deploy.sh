@@ -11,7 +11,14 @@ mkdir "$release"
 git archive HEAD | tar -x -C "$release"
 cd "$release"
 pnpm install --frozen-lockfile
-VITE_API_URL=/ pnpm build
+(
+  if [ -f "$root/web.env" ]; then
+    set -a
+    source "$root/web.env"
+    set +a
+  fi
+  VITE_API_URL=/ pnpm build
+)
 set -a
 source "$root/app.env"
 set +a
