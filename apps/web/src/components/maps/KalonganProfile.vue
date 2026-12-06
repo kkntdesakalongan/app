@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import Button from '@southneuhof/loom/components/base/Button.vue'
 import Icon from '@southneuhof/loom/components/base/Icon.vue'
 import type { Feature } from 'geojson'
@@ -25,6 +25,12 @@ const emit = defineEmits<{
 }>()
 const expanded = ref(false)
 const content = ref<HTMLElement>()
+const title = ref<HTMLHeadingElement>()
+async function goBack() {
+  emit('overview')
+  await nextTick()
+  title.value?.focus({ preventScroll: true })
+}
 const number = new Intl.NumberFormat('id-ID')
 const stats = computed(() =>
   props.selected
@@ -47,14 +53,14 @@ watch(
 
 <template>
   <aside id="kalongan-profile" class="kalongan-profile bg-surface-container text-on-surface rounded-2xl shadow-xl" aria-labelledby="kalongan-profile-title">
-    <header class="flex items-center justify-between gap-2 px-4 pt-3">
-      <Button type="button" v-if="selected" variant="text" class="-ml-2" @click="emit('overview')">
-        <template #icon
-          ><span aria-hidden="true"><Icon name="arrow-left" /></span
-        ></template>
-        Kembali ke Kalongan
+    <header class="flex items-center gap-1 px-4 pt-3">
+      <Button v-if="selected" type="button" kind="icon" variant="standard" ariaLabel="Kembali ke Kalongan" class="-ml-2 shrink-0" @click="goBack">
+        <template #icon><Icon name="arrow-left" /></template>
       </Button>
-      <div class="ml-auto flex items-center gap-1">
+      <h2 id="kalongan-profile-title" ref="title" tabindex="-1" class="min-w-0 text-xl font-semibold leading-tight tracking-tight" aria-live="polite">
+        {{ selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Tentang Kalongan' }}
+      </h2>
+      <div class="ml-auto flex shrink-0 items-center gap-1">
         <Button
           type="button"
           kind="icon"
@@ -72,9 +78,6 @@ watch(
       </div>
     </header>
     <div class="px-4 pb-4 pt-1" aria-live="polite">
-      <h2 id="kalongan-profile-title" class="text-2xl font-semibold tracking-tight">
-        {{ selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Tentang Kalongan' }}
-      </h2>
       <p v-if="!selected" class="mt-2 text-sm leading-relaxed">Kalongan adalah desa di Kecamatan Ungaran Timur, Kabupaten Semarang.</p>
       <dl v-if="stats.some(({ value }) => value !== undefined)" class="mt-3 grid grid-cols-2 gap-3">
         <div v-for="{ label, value, unit } in stats.filter(({ value }) => value !== undefined)" :key="label">
@@ -123,7 +126,6 @@ watch(
         </ul>
         <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum ada fasilitas terpetakan di batas dusun ini.</p>
       </section>
-      <p class="mt-5 border-t border-outline-variant pt-3 text-xs text-on-surface-variant">Sumber data peta dan demografi: Progeo</p>
     </div>
   </aside>
 </template>

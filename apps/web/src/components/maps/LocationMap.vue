@@ -665,16 +665,15 @@ onBeforeUnmount(() => {
           <Button
             v-if="publicMap"
             ref="profileTrigger"
-            variant="text"
+            kind="icon"
+            variant="standard"
             type="button"
+            ariaLabel="Tentang Kalongan"
             class="map-profile-trigger"
-            v-bind="{ 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
+            v-bind="{ title: 'Tentang Kalongan', 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
             @click="toggleProfile"
           >
-            <template #icon
-              ><span aria-hidden="true"><Icon name="information" /></span
-            ></template>
-            <span class="max-sm:sr-only">Tentang Kalongan</span>
+            <template #icon><Icon name="information" /></template>
           </Button>
           <Button
             v-if="locationWarning"
@@ -892,10 +891,6 @@ onBeforeUnmount(() => {
 }
 :global(.dark) .location-map {
   --map-profile-highlight: #70e2cd;
-}
-.map-profile-trigger {
-  min-width: 2.5rem;
-  padding-inline: 0.5rem;
 }
 @media (max-width: 639px) {
   .map-toolbar:has(.map-profile-trigger) {
