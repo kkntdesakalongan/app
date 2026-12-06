@@ -951,7 +951,8 @@ onBeforeUnmount(() => {
 }
 .map-profile-toolbar-blur::after {
   backdrop-filter: blur(14px);
-  mask-image: linear-gradient(transparent 25%, black);
+  @apply bg-surface-container/[55%];
+  mask-image: linear-gradient(transparent 15%, black);
 }
 @media (min-width: 1024px) {
   .map-profile-enter-from,
