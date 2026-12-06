@@ -713,6 +713,9 @@ onBeforeUnmount(() => {
         @retry="loadProfile"
       />
     </Transition>
+    <Transition name="map-profile">
+      <div v-if="publicMap && profileOpen" class="map-profile-toolbar-blur lg:hidden" :style="{ '--map-keyboard-offset': `${keyboardOffset}px` }" aria-hidden="true" />
+    </Transition>
     <DialogRoot v-model:open="layersOpen" :modal="false">
       <div class="map-controls absolute flex items-end gap-2" :style="publicMap ? { '--map-keyboard-offset': `${keyboardOffset}px` } : undefined">
         <div class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
@@ -917,7 +920,38 @@ onBeforeUnmount(() => {
 .map-profile-enter-from,
 .map-profile-leave-to {
   opacity: 0;
-  transform: translateY(0.75rem);
+  transform: translateY(100%);
+}
+@media (max-width: 1023px) {
+  .map-profile-enter-active,
+  .map-profile-leave-active {
+    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .map-profile-enter-from,
+  .map-profile-leave-to {
+    opacity: 1;
+  }
+}
+.map-profile-toolbar-blur {
+  position: absolute;
+  z-index: 499;
+  pointer-events: none;
+  inset: auto 0 0;
+  height: calc(var(--map-controls-bottom) + var(--map-profile-clearance, 6rem) + var(--map-keyboard-offset, 0px));
+}
+.map-profile-toolbar-blur::before,
+.map-profile-toolbar-blur::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.map-profile-toolbar-blur::before {
+  backdrop-filter: blur(6px);
+  mask-image: linear-gradient(transparent, black 70%);
+}
+.map-profile-toolbar-blur::after {
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(transparent 25%, black);
 }
 @media (min-width: 1024px) {
   .map-profile-enter-from,
