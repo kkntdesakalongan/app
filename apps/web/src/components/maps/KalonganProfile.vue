@@ -73,7 +73,6 @@ function finishDrag(event: TouchEvent) {
   dragHeight.value = undefined
 }
 const title = ref<HTMLHeadingElement>()
-const switching = ref(false)
 const switchHeight = ref<number>()
 let focusOverview = false
 
@@ -87,20 +86,41 @@ function leaveProfile(element: Element) {
   element.setAttribute('aria-hidden', 'true')
   if (!mobile.value || !sheet.value) return
   switchHeight.value = sheet.value.getBoundingClientRect().height
-  switching.value = true
 }
 
-async function enterProfile() {
+async function enterProfile(element: Element, done: () => void) {
   await nextTick()
   if (summary.value && details.value) {
-    summaryHeight.value = summary.value.offsetHeight
-    detailsHeight.value = details.value.offsetHeight
+    summaryHeight.value = summary.value.getBoundingClientRect().height
+    detailsHeight.value = details.value.getBoundingClientRect().height
   }
+  const container = sheet.value
   switchHeight.value = undefined
+  await nextTick()
+  if (container && mobile.value) {
+    while (element.isConnected && element.classList.contains('profile-page-enter-active')) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      const resizing = container.getAnimations().filter((animation) => 'transitionProperty' in animation && animation.transitionProperty === 'height' && animation.playState === 'running')
+      if (!resizing.length) break
+      await Promise.allSettled(resizing.map((animation) => animation.finished))
+    }
+  }
+  if (!element.isConnected || !element.classList.contains('profile-page-enter-active')) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    done()
+    return
+  }
+  const fade = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(0, 0, 0, 1)', fill: 'both' })
+  await Promise.allSettled([fade.finished])
+  done()
+  fade.cancel()
+}
+
+function cancelProfileEnter(element: Element) {
+  for (const animation of element.getAnimations()) animation.cancel()
 }
 
 function finishProfileSwitch() {
-  switching.value = false
   if (focusOverview && !props.selected) title.value?.focus({ preventScroll: true })
   focusOverview = false
 }
@@ -126,7 +146,7 @@ watch(expanded, () => {
     id="kalongan-profile"
     ref="sheet"
     class="kalongan-profile text-on-surface shadow-xl"
-    :class="{ 'profile-expanded': expanded, 'profile-dragging': dragHeight !== undefined, 'profile-switching': switching }"
+    :class="{ 'profile-expanded': expanded, 'profile-dragging': dragHeight !== undefined }"
     :style="{
       '--profile-summary-height': summaryHeight ? `${summaryHeight}px` : undefined,
       '--profile-details-height': `${detailsHeight}px`,
@@ -151,7 +171,7 @@ watch(expanded, () => {
     >
       <template #icon><span class="profile-grip-mark" /></template>
     </Button>
-    <Transition name="profile-page" mode="out-in" @before-leave="leaveProfile" @enter="enterProfile" @after-enter="finishProfileSwitch">
+    <Transition name="profile-page" mode="out-in" @before-leave="leaveProfile" @enter="enterProfile" @enter-cancelled="cancelProfileEnter" @after-enter="finishProfileSwitch">
       <div :key="selected ?? ''" class="profile-page flex min-h-0 flex-1 flex-col">
         <div ref="summary" class="shrink-0">
           <header class="flex items-center gap-1 px-4 pt-3">
@@ -286,7 +306,8 @@ watch(expanded, () => {
   opacity: 0.35;
 }
 .profile-page-enter-active {
-  transition: opacity 200ms cubic-bezier(0, 0, 0, 1);
+  pointer-events: none;
+  opacity: 0;
 }
 .profile-page-leave-active {
   pointer-events: none;
@@ -317,8 +338,7 @@ watch(expanded, () => {
   .profile-expanded {
     --profile-snap: var(--profile-expanded);
   }
-  .profile-dragging,
-  .profile-switching {
+  .profile-dragging {
     transition: none;
   }
 }
