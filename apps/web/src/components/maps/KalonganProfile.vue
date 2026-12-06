@@ -33,7 +33,7 @@ const mobile = useBreakpoints(breakpointsTailwind).smaller('lg')
 const content = ref<HTMLElement>()
 const details = ref<HTMLElement>()
 const { height: detailsHeight } = useElementSize(details, undefined, { box: 'border-box' })
-const detailsHidden = computed(() => mobile.value && !expanded.value && dragHeight.value === undefined)
+const detailsInert = computed(() => mobile.value && !expanded.value && dragHeight.value === undefined)
 let drag: { id: number; x: number; y: number; height: number; scrollable: boolean } | undefined
 
 function startDrag(event: TouchEvent) {
@@ -94,12 +94,9 @@ const stats = computed(() =>
         { label: 'Fasilitas kesehatan terpetakan', value: props.loading || props.failed ? undefined : props.facilities.length, unit: 'lokasi' },
       ]
 )
-watch(
-  () => props.selected,
-  () => {
-    if (content.value) content.value.scrollTop = 0
-  }
-)
+watch([() => props.selected, expanded], () => {
+  if (content.value) content.value.scrollTop = 0
+})
 </script>
 
 <template>
@@ -137,7 +134,7 @@ watch(
           <template #icon><Icon name="arrow-left" /></template>
         </Button>
         <h2 id="kalongan-profile-title" ref="title" tabindex="-1" class="relative min-w-0 text-xl font-semibold leading-tight tracking-tight" aria-live="polite">
-          <Transition name="profile-page" @before-leave="hideOutgoingPage">
+          <Transition name="profile-page" mode="out-in" @before-leave="hideOutgoingPage">
             <span :key="selected" class="profile-page block">{{
               selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Tentang Kalongan'
             }}</span>
@@ -150,7 +147,7 @@ watch(
         </div>
       </header>
       <div class="relative" aria-live="polite">
-        <Transition name="profile-page" @before-leave="hideOutgoingPage">
+        <Transition name="profile-page" mode="out-in" @before-leave="hideOutgoingPage">
           <div class="profile-page px-4 pb-4 pt-1" :key="selected">
             <p v-if="!selected" class="mt-2 text-sm leading-relaxed">Kalongan adalah desa di Kecamatan Ungaran Timur, Kabupaten Semarang.</p>
             <dl v-if="stats.some(({ value }) => value !== undefined)" class="mt-3 grid grid-cols-2 gap-3">
@@ -166,9 +163,9 @@ watch(
         </Transition>
       </div>
     </div>
-    <div id="kalongan-profile-content" ref="content" class="profile-content min-h-0 overflow-y-auto overscroll-contain px-4" :class="{ invisible: detailsHidden }" :inert="detailsHidden">
+    <div id="kalongan-profile-content" ref="content" class="profile-content min-h-0 overflow-y-auto overscroll-contain px-4" :class="{ 'profile-content-compact': detailsInert }" :inert="detailsInert">
       <div ref="details" class="relative flow-root">
-        <Transition name="profile-page" @before-leave="hideOutgoingPage">
+        <Transition name="profile-page" mode="out-in" @before-leave="hideOutgoingPage">
           <div :key="selected" class="profile-page flow-root">
             <p v-if="loading" role="status" class="mt-3 text-sm text-on-surface-variant">Memuat data profil…</p>
             <div v-if="failed" class="mt-3 flex items-center justify-between gap-2 text-sm">
@@ -239,7 +236,7 @@ watch(
   z-index: 1;
   pointer-events: none;
   inset: auto 0 0;
-  height: var(--profile-controls-clearance);
+  height: calc(var(--profile-controls-clearance) + 1.5rem);
 }
 .profile-toolbar-blur::before,
 .profile-toolbar-blur::after {
@@ -264,22 +261,15 @@ watch(
   opacity: 0.35;
 }
 .profile-page-enter-active {
-  transition:
-    opacity 250ms ease-out,
-    filter 280ms ease-out;
+  transition: opacity 210ms ease-out;
 }
 .profile-page-leave-active {
-  position: absolute;
-  inset: 0 0 auto;
   pointer-events: none;
-  transition:
-    opacity 160ms ease-in,
-    filter 160ms ease-in;
+  transition: opacity 160ms ease-in;
 }
 .profile-page-enter-from,
 .profile-page-leave-to {
   opacity: 0;
-  filter: blur(5px);
 }
 .profile-content {
   padding-bottom: 1rem;
@@ -295,6 +285,9 @@ watch(
   .profile-content {
     flex: 1;
     padding-bottom: calc(var(--profile-controls-clearance) + 1rem);
+  }
+  .profile-content-compact {
+    overflow: hidden;
   }
   .profile-expanded {
     --profile-snap: var(--profile-expanded);
