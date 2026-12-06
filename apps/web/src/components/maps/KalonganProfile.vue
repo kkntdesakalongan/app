@@ -88,36 +88,13 @@ function leaveProfile(element: Element) {
   switchHeight.value = sheet.value.getBoundingClientRect().height
 }
 
-async function enterProfile(element: Element, done: () => void) {
+async function enterProfile() {
   await nextTick()
   if (summary.value && details.value) {
     summaryHeight.value = summary.value.getBoundingClientRect().height
     detailsHeight.value = details.value.getBoundingClientRect().height
   }
-  const container = sheet.value
   switchHeight.value = undefined
-  await nextTick()
-  if (container && mobile.value) {
-    while (element.isConnected && element.classList.contains('profile-page-enter-active')) {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-      const resizing = container.getAnimations().filter((animation) => 'transitionProperty' in animation && animation.transitionProperty === 'height' && animation.playState === 'running')
-      if (!resizing.length) break
-      await Promise.allSettled(resizing.map((animation) => animation.finished))
-    }
-  }
-  if (!element.isConnected || !element.classList.contains('profile-page-enter-active')) return
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    done()
-    return
-  }
-  const fade = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'cubic-bezier(0, 0, 0, 1)', fill: 'both' })
-  await Promise.allSettled([fade.finished])
-  done()
-  fade.cancel()
-}
-
-function cancelProfileEnter(element: Element) {
-  for (const animation of element.getAnimations()) animation.cancel()
 }
 
 function finishProfileSwitch() {
@@ -171,7 +148,7 @@ watch(expanded, () => {
     >
       <template #icon><span class="profile-grip-mark" /></template>
     </Button>
-    <Transition name="profile-page" mode="out-in" @before-leave="leaveProfile" @enter="enterProfile" @enter-cancelled="cancelProfileEnter" @after-enter="finishProfileSwitch">
+    <Transition name="profile-page" mode="out-in" @before-leave="leaveProfile" @enter="enterProfile" @after-enter="finishProfileSwitch">
       <div :key="selected ?? ''" class="profile-page flex min-h-0 flex-1 flex-col">
         <div ref="summary" class="shrink-0">
           <header class="flex items-center gap-1 px-4 pt-3">
@@ -306,8 +283,7 @@ watch(expanded, () => {
   opacity: 0.35;
 }
 .profile-page-enter-active {
-  pointer-events: none;
-  opacity: 0;
+  transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);
 }
 .profile-page-leave-active {
   pointer-events: none;
