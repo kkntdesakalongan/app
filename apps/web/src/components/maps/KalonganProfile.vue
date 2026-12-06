@@ -78,6 +78,10 @@ async function goBack() {
   await nextTick()
   title.value?.focus({ preventScroll: true })
 }
+function hideOutgoingPage(element: Element) {
+  element.setAttribute('inert', '')
+  element.setAttribute('aria-hidden', 'true')
+}
 const number = new Intl.NumberFormat('id-ID')
 const stats = computed(() =>
   props.selected
@@ -132,10 +136,12 @@ watch(
         <Button v-if="selected" type="button" kind="icon" variant="standard" ariaLabel="Kembali ke Kalongan" class="-ml-2 shrink-0" @click="goBack">
           <template #icon><Icon name="arrow-left" /></template>
         </Button>
-        <h2 id="kalongan-profile-title" ref="title" tabindex="-1" class="min-w-0 text-xl font-semibold leading-tight tracking-tight" aria-live="polite">
-          <span :key="selected" class="profile-page block">{{
-            selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Tentang Kalongan'
-          }}</span>
+        <h2 id="kalongan-profile-title" ref="title" tabindex="-1" class="relative min-w-0 text-xl font-semibold leading-tight tracking-tight" aria-live="polite">
+          <Transition name="profile-page" @before-leave="hideOutgoingPage">
+            <span :key="selected" class="profile-page block">{{
+              selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Tentang Kalongan'
+            }}</span>
+          </Transition>
         </h2>
         <div class="ml-auto flex shrink-0 items-center gap-1">
           <Button type="button" kind="icon" variant="standard" ariaLabel="Tutup profil" class="hidden lg:inline-flex" @click="emit('close')">
@@ -143,59 +149,65 @@ watch(
           </Button>
         </div>
       </header>
-      <div class="profile-page px-4 pb-4 pt-1" :key="selected" aria-live="polite">
-        <p v-if="!selected" class="mt-2 text-sm leading-relaxed">Kalongan adalah desa di Kecamatan Ungaran Timur, Kabupaten Semarang.</p>
-        <dl v-if="stats.some(({ value }) => value !== undefined)" class="mt-3 grid grid-cols-2 gap-3">
-          <div v-for="{ label, value, unit } in stats.filter(({ value }) => value !== undefined)" :key="label">
-            <dt class="text-xs text-on-surface-variant">{{ label }}</dt>
-            <dd class="mt-0.5 text-xl font-semibold tabular-nums">
-              {{ number.format(value ?? 0) }} <span class="text-xs font-normal">{{ unit }}</span>
-            </dd>
+      <div class="relative" aria-live="polite">
+        <Transition name="profile-page" @before-leave="hideOutgoingPage">
+          <div class="profile-page px-4 pb-4 pt-1" :key="selected">
+            <p v-if="!selected" class="mt-2 text-sm leading-relaxed">Kalongan adalah desa di Kecamatan Ungaran Timur, Kabupaten Semarang.</p>
+            <dl v-if="stats.some(({ value }) => value !== undefined)" class="mt-3 grid grid-cols-2 gap-3">
+              <div v-for="{ label, value, unit } in stats.filter(({ value }) => value !== undefined)" :key="label">
+                <dt class="text-xs text-on-surface-variant">{{ label }}</dt>
+                <dd class="mt-0.5 text-xl font-semibold tabular-nums">
+                  {{ number.format(value ?? 0) }} <span class="text-xs font-normal">{{ unit }}</span>
+                </dd>
+              </div>
+            </dl>
+            <p v-else-if="!loading && selected" class="mt-2 text-sm text-on-surface-variant">Data penduduk belum tersedia.</p>
           </div>
-        </dl>
-        <p v-else-if="!loading && selected" class="mt-2 text-sm text-on-surface-variant">Data penduduk belum tersedia.</p>
+        </Transition>
       </div>
     </div>
     <div id="kalongan-profile-content" ref="content" class="profile-content min-h-0 overflow-y-auto overscroll-contain px-4" :class="{ invisible: detailsHidden }" :inert="detailsHidden">
-      <div ref="details" class="flow-root">
-        <div :key="selected" class="profile-page flow-root">
-          <p v-if="loading" role="status" class="mt-3 text-sm text-on-surface-variant">Memuat data profil…</p>
-          <div v-if="failed" class="mt-3 flex items-center justify-between gap-2 text-sm">
-            <p>Sebagian data profil gagal dimuat.</p>
-            <Button type="button" variant="text" @click="emit('retry')">Coba lagi</Button>
+      <div ref="details" class="relative flow-root">
+        <Transition name="profile-page" @before-leave="hideOutgoingPage">
+          <div :key="selected" class="profile-page flow-root">
+            <p v-if="loading" role="status" class="mt-3 text-sm text-on-surface-variant">Memuat data profil…</p>
+            <div v-if="failed" class="mt-3 flex items-center justify-between gap-2 text-sm">
+              <p>Sebagian data profil gagal dimuat.</p>
+              <Button type="button" variant="text" @click="emit('retry')">Coba lagi</Button>
+            </div>
+            <section v-if="!selected && dusun.length" class="mt-5">
+              <h3 class="mb-2 text-sm font-semibold">Jelajahi dusun</h3>
+              <ul class="grid grid-cols-2 gap-x-1">
+                <li v-for="name in dusun" :key="name">
+                  <Button variant="text" type="button" class="w-full justify-start rounded-lg px-2 text-left text-sm capitalize" @click="emit('select', name)">
+                    {{ name.toLocaleLowerCase('id') }}
+                  </Button>
+                </li>
+              </ul>
+            </section>
+            <section v-if="selected" class="mt-2">
+              <h3 class="text-sm font-semibold">Komoditas buah</h3>
+              <ul v-if="fruits.length" class="mt-2 flex flex-wrap gap-1.5">
+                <li v-for="fruit in fruits" :key="fruit" class="rounded-full bg-surface-container-high px-2.5 py-1 text-sm capitalize">{{ fruit }}</li>
+              </ul>
+              <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat dalam data Progeo.</p>
+            </section>
+            <section v-if="selected" class="mt-5">
+              <h3 class="text-sm font-semibold">Fasilitas kesehatan terpetakan</h3>
+              <ul v-if="facilities.length" class="mt-1">
+                <li v-for="facility in facilities" :key="facility.name">
+                  <Button variant="text" type="button" class="h-auto min-h-10 w-full justify-start rounded-lg px-2 py-2 text-left text-sm" @click="emit('facility', facility)">
+                    <template #icon
+                      ><span aria-hidden="true"><Icon name="map-pin" /></span
+                    ></template>
+                    {{ facility.name }}
+                  </Button>
+                </li>
+              </ul>
+              <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum ada fasilitas terpetakan di batas dusun ini.</p>
+            </section>
           </div>
-          <section v-if="!selected && dusun.length" class="mt-5">
-            <h3 class="mb-2 text-sm font-semibold">Jelajahi dusun</h3>
-            <ul class="grid grid-cols-2 gap-x-1">
-              <li v-for="name in dusun" :key="name">
-                <Button variant="text" type="button" class="w-full justify-start rounded-lg px-2 text-left text-sm capitalize" @click="emit('select', name)">
-                  {{ name.toLocaleLowerCase('id') }}
-                </Button>
-              </li>
-            </ul>
-          </section>
-          <section v-if="selected" class="mt-2">
-            <h3 class="text-sm font-semibold">Komoditas buah</h3>
-            <ul v-if="fruits.length" class="mt-2 flex flex-wrap gap-1.5">
-              <li v-for="fruit in fruits" :key="fruit" class="rounded-full bg-surface-container-high px-2.5 py-1 text-sm capitalize">{{ fruit }}</li>
-            </ul>
-            <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat dalam data Progeo.</p>
-          </section>
-          <section v-if="selected" class="mt-5">
-            <h3 class="text-sm font-semibold">Fasilitas kesehatan terpetakan</h3>
-            <ul v-if="facilities.length" class="mt-1">
-              <li v-for="facility in facilities" :key="facility.name">
-                <Button variant="text" type="button" class="h-auto min-h-10 w-full justify-start rounded-lg px-2 py-2 text-left text-sm" @click="emit('facility', facility)">
-                  <template #icon
-                    ><span aria-hidden="true"><Icon name="map-pin" /></span
-                  ></template>
-                  {{ facility.name }}
-                </Button>
-              </li>
-            </ul>
-            <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum ada fasilitas terpetakan di batas dusun ini.</p>
-          </section>
-        </div>
+        </Transition>
       </div>
     </div>
     <div class="profile-toolbar-blur lg:hidden" aria-hidden="true" />
@@ -251,14 +263,23 @@ watch(
   background: currentColor;
   opacity: 0.35;
 }
-.profile-page {
-  animation: profile-page-enter 200ms ease-out both;
+.profile-page-enter-active {
+  transition:
+    opacity 250ms ease-out,
+    filter 280ms ease-out;
 }
-@keyframes profile-page-enter {
-  from {
-    opacity: 0;
-    transform: translateX(0.5rem);
-  }
+.profile-page-leave-active {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  transition:
+    opacity 160ms ease-in,
+    filter 160ms ease-in;
+}
+.profile-page-enter-from,
+.profile-page-leave-to {
+  opacity: 0;
+  filter: blur(5px);
 }
 .profile-content {
   padding-bottom: 1rem;
@@ -294,8 +315,9 @@ watch(
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .profile-page {
-    animation: none;
+  .profile-page-enter-active,
+  .profile-page-leave-active {
+    transition: none;
   }
   .kalongan-profile {
     transition: none;
