@@ -31,6 +31,9 @@ const { height: summaryHeight } = useElementSize(summary, undefined, { box: 'bor
 const dragHeight = ref<number>()
 const mobile = useBreakpoints(breakpointsTailwind).smaller('lg')
 const content = ref<HTMLElement>()
+const details = ref<HTMLElement>()
+const { height: detailsHeight } = useElementSize(details, undefined, { box: 'border-box' })
+const detailsHidden = computed(() => mobile.value && !expanded.value && dragHeight.value === undefined)
 let drag: { id: number; x: number; y: number; height: number; scrollable: boolean } | undefined
 
 function startDrag(event: TouchEvent) {
@@ -101,7 +104,11 @@ watch(
     ref="sheet"
     class="kalongan-profile text-on-surface shadow-xl"
     :class="{ 'profile-expanded': expanded, 'profile-dragging': dragHeight !== undefined }"
-    :style="{ '--profile-summary-height': summaryHeight ? `${summaryHeight}px` : undefined, '--profile-drag-height': dragHeight === undefined ? undefined : `${dragHeight}px` }"
+    :style="{
+      '--profile-summary-height': summaryHeight ? `${summaryHeight}px` : undefined,
+      '--profile-details-height': `${detailsHeight}px`,
+      '--profile-drag-height': dragHeight === undefined ? undefined : `${dragHeight}px`,
+    }"
     aria-labelledby="kalongan-profile-title"
     @touchstart.passive="startDrag"
     @touchmove="moveDrag"
@@ -149,46 +156,49 @@ watch(
         <p v-else-if="!loading && selected" class="mt-2 text-sm text-on-surface-variant">Data penduduk belum tersedia.</p>
       </div>
     </div>
-    <div id="kalongan-profile-content" ref="content" class="profile-content min-h-0 overflow-y-auto overscroll-contain px-4" :class="expanded ? 'block' : 'hidden lg:block'">
-      <div :key="selected" class="profile-page">
-        <p v-if="loading" role="status" class="mt-3 text-sm text-on-surface-variant">Memuat data profil…</p>
-        <div v-if="failed" class="mt-3 flex items-center justify-between gap-2 text-sm">
-          <p>Sebagian data profil gagal dimuat.</p>
-          <Button type="button" variant="text" @click="emit('retry')">Coba lagi</Button>
+    <div id="kalongan-profile-content" ref="content" class="profile-content min-h-0 overflow-y-auto overscroll-contain px-4" :class="{ invisible: detailsHidden }" :inert="detailsHidden">
+      <div ref="details" class="flow-root">
+        <div :key="selected" class="profile-page flow-root">
+          <p v-if="loading" role="status" class="mt-3 text-sm text-on-surface-variant">Memuat data profil…</p>
+          <div v-if="failed" class="mt-3 flex items-center justify-between gap-2 text-sm">
+            <p>Sebagian data profil gagal dimuat.</p>
+            <Button type="button" variant="text" @click="emit('retry')">Coba lagi</Button>
+          </div>
+          <section v-if="!selected && dusun.length" class="mt-5">
+            <h3 class="mb-2 text-sm font-semibold">Jelajahi dusun</h3>
+            <ul class="grid grid-cols-2 gap-x-1">
+              <li v-for="name in dusun" :key="name">
+                <Button variant="text" type="button" class="w-full justify-start rounded-lg px-2 text-left text-sm capitalize" @click="emit('select', name)">
+                  {{ name.toLocaleLowerCase('id') }}
+                </Button>
+              </li>
+            </ul>
+          </section>
+          <section v-if="selected" class="mt-2">
+            <h3 class="text-sm font-semibold">Komoditas buah</h3>
+            <ul v-if="fruits.length" class="mt-2 flex flex-wrap gap-1.5">
+              <li v-for="fruit in fruits" :key="fruit" class="rounded-full bg-surface-container-high px-2.5 py-1 text-sm capitalize">{{ fruit }}</li>
+            </ul>
+            <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat dalam data Progeo.</p>
+          </section>
+          <section v-if="selected" class="mt-5">
+            <h3 class="text-sm font-semibold">Fasilitas kesehatan terpetakan</h3>
+            <ul v-if="facilities.length" class="mt-1">
+              <li v-for="facility in facilities" :key="facility.name">
+                <Button variant="text" type="button" class="h-auto min-h-10 w-full justify-start rounded-lg px-2 py-2 text-left text-sm" @click="emit('facility', facility)">
+                  <template #icon
+                    ><span aria-hidden="true"><Icon name="map-pin" /></span
+                  ></template>
+                  {{ facility.name }}
+                </Button>
+              </li>
+            </ul>
+            <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum ada fasilitas terpetakan di batas dusun ini.</p>
+          </section>
         </div>
-        <section v-if="!selected && dusun.length" class="mt-5">
-          <h3 class="mb-2 text-sm font-semibold">Jelajahi dusun</h3>
-          <ul class="grid grid-cols-2 gap-x-1">
-            <li v-for="name in dusun" :key="name">
-              <Button variant="text" type="button" class="w-full justify-start rounded-lg px-2 text-left text-sm capitalize" @click="emit('select', name)">
-                {{ name.toLocaleLowerCase('id') }}
-              </Button>
-            </li>
-          </ul>
-        </section>
-        <section v-if="selected" class="mt-2">
-          <h3 class="text-sm font-semibold">Komoditas buah</h3>
-          <ul v-if="fruits.length" class="mt-2 flex flex-wrap gap-1.5">
-            <li v-for="fruit in fruits" :key="fruit" class="rounded-full bg-surface-container-high px-2.5 py-1 text-sm capitalize">{{ fruit }}</li>
-          </ul>
-          <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat dalam data Progeo.</p>
-        </section>
-        <section v-if="selected" class="mt-5">
-          <h3 class="text-sm font-semibold">Fasilitas kesehatan terpetakan</h3>
-          <ul v-if="facilities.length" class="mt-1">
-            <li v-for="facility in facilities" :key="facility.name">
-              <Button variant="text" type="button" class="h-auto min-h-10 w-full justify-start rounded-lg px-2 py-2 text-left text-sm" @click="emit('facility', facility)">
-                <template #icon
-                  ><span aria-hidden="true"><Icon name="map-pin" /></span
-                ></template>
-                {{ facility.name }}
-              </Button>
-            </li>
-          </ul>
-          <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum ada fasilitas terpetakan di batas dusun ini.</p>
-        </section>
       </div>
     </div>
+    <div class="profile-toolbar-blur lg:hidden" aria-hidden="true" />
   </aside>
 </template>
 
@@ -202,19 +212,37 @@ watch(
   inset-inline: 0;
   border-radius: 1.5rem 1.5rem 0 0;
   overflow: hidden;
-  isolation: isolate;
-  --profile-controls-clearance: calc(var(--map-controls-bottom) + var(--map-profile-clearance, 6rem) + var(--map-keyboard-offset, 0px));
-}
-.kalongan-profile::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
   @apply bg-surface-container;
+  --profile-controls-clearance: calc(var(--map-controls-bottom) + var(--map-profile-clearance, 6rem) + var(--map-keyboard-offset, 0px));
 }
 .profile-grip {
   touch-action: none;
   cursor: ns-resize;
+}
+.profile-grip::after {
+  display: none;
+}
+.profile-toolbar-blur {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  inset: auto 0 0;
+  height: var(--profile-controls-clearance);
+}
+.profile-toolbar-blur::before,
+.profile-toolbar-blur::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.profile-toolbar-blur::before {
+  backdrop-filter: blur(6px);
+  mask-image: linear-gradient(transparent, black 70%);
+}
+.profile-toolbar-blur::after {
+  @apply bg-surface-container/[55%];
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(transparent 15%, black);
 }
 .profile-grip :deep(.profile-grip-mark) {
   width: 2.5rem;
@@ -238,13 +266,10 @@ watch(
 @media (max-width: 1023px) {
   .kalongan-profile {
     --profile-compact: calc(var(--profile-summary-height, 10rem) + var(--profile-controls-clearance));
-    --profile-expanded: max(var(--profile-compact), 84dvh);
+    --profile-expanded: min(calc(var(--profile-compact) + var(--profile-details-height) + 1rem), max(var(--profile-compact), 84dvh));
     height: clamp(0px, var(--profile-drag-height, var(--profile-snap, var(--profile-compact))), var(--profile-expanded));
     max-height: 100dvh;
     transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .kalongan-profile::before {
-    mask-image: linear-gradient(to top, transparent, rgb(0 0 0 / 35%) calc(var(--profile-controls-clearance) / 2), black var(--profile-controls-clearance));
   }
   .profile-content {
     flex: 1;
@@ -255,9 +280,6 @@ watch(
   }
   .profile-dragging {
     transition: none;
-  }
-  .profile-dragging .profile-content {
-    display: block;
   }
 }
 @media (min-width: 1024px) {
