@@ -40,6 +40,7 @@ export function useGisLayers() {
     }
   }
   async function load(code: string) {
+    if (datasets.value[code]) return
     const existing = pending.get(code)
     if (existing) return existing
     loadingCodes.value = [...loadingCodes.value, code]
@@ -78,5 +79,5 @@ export function useGisLayers() {
     }
   }
   onMounted(refresh)
-  return { available, selected, datasets, loading, loadingCodes, error, refresh, toggle }
+  return { available, selected, datasets, loading, loadingCodes, error, refresh, load, toggle }
 }

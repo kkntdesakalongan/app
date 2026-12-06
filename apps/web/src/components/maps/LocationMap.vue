@@ -9,6 +9,7 @@ import { computed, inject, nextTick, onMounted, onBeforeUnmount, ref, shallowRef
 import { motion, useReducedMotion, type $Transition } from 'motion-v'
 import { directive as vTippy } from 'vue-tippy'
 import * as L from 'leaflet'
+import type { Feature } from 'geojson'
 import 'leaflet/dist/leaflet.css'
 import { z } from 'zod/v4'
 import { mapPinsSelectSchema } from '@southneuhof/api/src/routes/(authenticated)/map-pins/schema.ts'
@@ -17,6 +18,8 @@ import { routeLeaveCleanup } from '@/components/routing/routeTransition'
 import { rpc } from '@/framework/rpc'
 import { evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
 import GisLayerPicker from './GisLayerPicker.vue'
+import KalonganProfile from './KalonganProfile.vue'
+import { containsFacility, dusunName } from './kalonganProfile'
 import MapSearch, { type MapSearchItem } from './MapSearch.vue'
 import { gisLayers, useGisLayers } from './useGisLayers'
 import { GisRasterTiles } from './gisRasterTiles'
@@ -56,6 +59,17 @@ const stationSearch = shallowRef<MapSearchItem[]>([])
 const gisSearch = shallowRef<MapSearchItem[]>([])
 const searchItems = computed(() => [
   ...gisSearch.value,
+  ...profileNames.value
+    .filter((name) => profileOpen.value && !gisSearch.value.some((item) => item.id === `gis:${name}`))
+    .map((name): MapSearchItem => ({
+      id: `gis:${name}`,
+      title: name,
+      detail: 'Dusun',
+      icon: 'community',
+      select: () => {
+        selectProfileDusun(name, true)
+      },
+    })),
   ...pinSearch.value,
   ...stationSearch.value,
   ...gisLayers
@@ -68,6 +82,91 @@ const searchItems = computed(() => [
       select: () => focusGisLayer(layer),
     })),
 ])
+const profileOpen = ref(false)
+const profileTrigger = ref<InstanceType<typeof Button>>()
+const profileDusun = ref<string>()
+const profileLoading = ref(false)
+const profileFailed = ref(false)
+const profileCodes = ['dusun-demografi', 'dusun-komoditas', 'posyandu', 'puskesmas'] as const
+function profileFeatures(code: (typeof profileCodes)[number]): Feature[] {
+  const overlay = gis.datasets.value[code]
+  return overlay?.kind === 'geojson' ? overlay.data.features : []
+}
+const profileNames = computed(() =>
+  profileFeatures('dusun-demografi')
+    .flatMap((feature) => dusunName(feature) ?? [])
+    .sort((a, b) => a.localeCompare(b, 'id'))
+)
+const profileBoundary = computed(() => (profileDusun.value ? profileFeatures('dusun-demografi').find((feature) => dusunName(feature) === profileDusun.value) : undefined))
+const profileFruits = computed(() => {
+  const value = profileFeatures('dusun-komoditas').find((feature) => profileDusun.value && dusunName(feature) === profileDusun.value)?.properties?.BUAH
+  return typeof value === 'string'
+    ? [
+        ...new Set(
+          value
+            .toLocaleLowerCase('id')
+            .split(',')
+            .map((fruit) => fruit.trim())
+            .filter((fruit) => fruit && fruit !== '-')
+        ),
+      ]
+    : []
+})
+const profileFacilities = computed(() =>
+  (['posyandu', 'puskesmas'] as const).flatMap((code) =>
+    profileFeatures(code).flatMap((feature) => {
+      const name = feature.properties?.Nama
+      return typeof name === 'string' && (!profileDusun.value || (profileBoundary.value && containsFacility(profileBoundary.value, feature))) ? [{ code, name, feature }] : []
+    })
+  )
+)
+function profileNumber(field: string) {
+  const value = profileBoundary.value?.properties?.[field]
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
+}
+async function loadProfile() {
+  if (profileLoading.value) return
+  profileLoading.value = true
+  profileFailed.value = false
+  const results = await Promise.allSettled(profileCodes.map(gis.load))
+  profileFailed.value = results.some((result) => result.status === 'rejected')
+  profileLoading.value = false
+}
+function closeProfile() {
+  profileOpen.value = false
+  const trigger = profileTrigger.value?.$el
+  if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true })
+}
+function toggleProfile() {
+  if (profileOpen.value) {
+    closeProfile()
+    return
+  }
+  profileOpen.value = true
+  map?.closePopup()
+  void loadProfile()
+}
+function selectProfileDusun(name: string, focus = false) {
+  profileDusun.value = name
+  if (!profileOpen.value) return false
+  map?.closePopup()
+  if (focus && profileBoundary.value) {
+    const bounds = L.geoJSON(profileBoundary.value).getBounds()
+    focusBounds(bounds, 17)
+  }
+  return true
+}
+async function focusProfileFacility({ code, feature }: (typeof profileFacilities.value)[number]) {
+  if (!gis.selected.value.includes(code)) await toggleGisLayer(code, code)
+  if (feature.geometry?.type !== 'Point') return
+  const [longitude, latitude] = feature.geometry.coordinates
+  const position = L.latLng(latitude, longitude)
+  vectorLayers.get(code)?.eachLayer((layer) => {
+    if (!(layer instanceof L.Marker) || !layer.getLatLng().equals(position)) return
+    if (mobile.value) closeProfile()
+    focusFeature(layer)
+  })
+}
 const tileError = ref(false)
 const pinRetry = ref<'idle' | 'loading' | 'failed'>('idle')
 const retryingTiles = ref(false)
@@ -121,6 +220,7 @@ let markers: L.LayerGroup | undefined
 let ewsLayers: L.LayerGroup | undefined
 let observer: ResizeObserver | undefined
 let gisGroup: L.LayerGroup | undefined
+let profileHighlight: L.GeoJSON | undefined
 let gisPolygonRenderer: L.Canvas | undefined
 const vectorLayers = new Map<string, L.GeoJSON>()
 let gisToggleSequence = 0
@@ -181,8 +281,8 @@ function focusBounds(bounds: L.LatLngBounds, maxZoom: number) {
   if (!map || !bounds.isValid()) return
   map.fitBounds(bounds, {
     maxZoom,
-    paddingTopLeft: L.point(20, (toolbar.value?.offsetHeight ?? 64) + 16),
-    paddingBottomRight: L.point(20, 112),
+    paddingTopLeft: L.point(profileOpen.value && !mobile.value ? 372 : 20, (toolbar.value?.offsetHeight ?? 64) + 16),
+    paddingBottomRight: L.point(20, profileOpen.value && mobile.value ? 260 : 112),
     animate: false,
   })
 }
@@ -257,6 +357,13 @@ function renderGis() {
           label.textContent = name
           featureLayer.bindTooltip(label, { permanent: true, direction: 'center', pane: 'gis-dusun-labels', className: 'batas-dusun-label' })
         }
+        const profileName = publicMap ? dusunName(feature) : undefined
+        if (profileName) {
+          featureLayer.on('click keypress', (event: L.LeafletMouseEvent | L.LeafletKeyboardEvent) => {
+            if (event.originalEvent instanceof KeyboardEvent && event.originalEvent.key !== 'Enter') return
+            selectProfileDusun(profileName)
+          })
+        }
         featureLayer.bindPopup(
           () => {
             const popup = featureLayer.getPopup()
@@ -290,6 +397,11 @@ function renderGis() {
           },
           { className: 'location-popup gis-popup', autoPanPaddingBottomRight: L.point(12, 52) }
         )
+        if (profileName) {
+          featureLayer.on('popupopen', () => {
+            if (profileOpen.value) featureLayer.closePopup()
+          })
+        }
         if (publicMap && progeo) {
           const title = name ?? feature.properties?.Nama
           if (typeof title !== 'string' || !title.trim()) return
@@ -300,7 +412,9 @@ function renderGis() {
             title,
             detail: typeof name === 'string' ? 'Dusun' : definition.label,
             icon: point?.symbol === 'point' ? point.icon : 'community',
-            select: () => focusFeature(featureLayer),
+            select: () => {
+              if (!profileName || !selectProfileDusun(profileName, true)) focusFeature(featureLayer)
+            },
           }
           places.set(id, item)
         }
@@ -317,6 +431,11 @@ function mapGisLegend(layer: (typeof gisLayers)[number]): ReturnType<typeof gisL
   return isGisTileDataset(layer.code) ? [] : gisLegend(layer.id)
 }
 watch([gis.selected, gis.datasets], renderGis)
+watch([profileOpen, profileBoundary], ([open, boundary]) => {
+  profileHighlight?.remove()
+  profileHighlight =
+    open && boundary && map ? L.geoJSON(boundary, { pane: 'gis-profile', interactive: false, style: { color: 'var(--map-profile-highlight)', weight: 3, fillOpacity: 0.12 } }).addTo(map) : undefined
+})
 function renderPins() {
   if (!markers || !map) return
   markers?.clearLayers()
@@ -468,6 +587,7 @@ onMounted(() => {
   map.createPane('gis-roads').style.zIndex = '405'
   map.createPane('gis-routes').style.zIndex = '410'
   map.createPane('gis-points').style.zIndex = '420'
+  if (publicMap) map.createPane('gis-profile').style.zIndex = '415'
   const dusunLabels = map.createPane('gis-dusun-labels')
   dusunLabels.style.zIndex = '425'
   const syncDusunLabels = () => {
@@ -539,9 +659,23 @@ onBeforeUnmount(() => {
         <div />
         <div />
       </div>
-      <div class="relative flex flex-wrap items-center justify-between gap-3">
+      <div class="map-toolbar-row relative flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-1">
           <slot />
+          <Button
+            v-if="publicMap"
+            ref="profileTrigger"
+            variant="text"
+            type="button"
+            class="map-profile-trigger"
+            v-bind="{ 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
+            @click="toggleProfile"
+          >
+            <template #icon
+              ><span aria-hidden="true"><Icon name="information" /></span
+            ></template>
+            <span class="max-sm:sr-only">Tentang Kalongan</span>
+          </Button>
           <Button
             v-if="locationWarning"
             v-tippy="{ content: locationWarning, placement: 'bottom-start', trigger: 'mouseenter focus click', delay: 300, maxWidth: 260 }"
@@ -561,6 +695,25 @@ onBeforeUnmount(() => {
       </div>
       <div v-if="publicMap" ref="attribution" class="map-attribution relative mt-2 flex justify-end empty:hidden" />
     </div>
+    <Transition name="map-profile">
+      <KalonganProfile
+        v-if="publicMap && profileOpen"
+        :style="{ '--map-keyboard-offset': `${keyboardOffset}px` }"
+        :dusun="profileNames"
+        :selected="profileDusun"
+        :population="profileNumber('PENDUDUK')"
+        :households="profileNumber('KK')"
+        :fruits="profileFruits"
+        :facilities="profileFacilities"
+        :loading="profileLoading"
+        :failed="profileFailed"
+        @close="closeProfile"
+        @overview="profileDusun = undefined"
+        @select="selectProfileDusun($event, true)"
+        @facility="focusProfileFacility"
+        @retry="loadProfile"
+      />
+    </Transition>
     <DialogRoot v-model:open="layersOpen" :modal="false">
       <div class="map-controls absolute flex items-end gap-2" :style="publicMap ? { '--map-keyboard-offset': `${keyboardOffset}px` } : undefined">
         <div class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
@@ -733,6 +886,52 @@ onBeforeUnmount(() => {
   --map-controls-bottom: var(--map-mobile-controls-bottom, calc(var(--mobile-navigation-pill-height, 56px) + env(safe-area-inset-bottom, 0px) + 1.75rem));
   --map-controls-left: max(1rem, env(safe-area-inset-left, 0px));
   --map-controls-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+.location-map {
+  --map-profile-highlight: #00796b;
+}
+:global(.dark) .location-map {
+  --map-profile-highlight: #70e2cd;
+}
+.map-profile-trigger {
+  min-width: 2.5rem;
+  padding-inline: 0.5rem;
+}
+@media (max-width: 639px) {
+  .map-toolbar:has(.map-profile-trigger) {
+    padding-inline: 1rem;
+  }
+  .map-toolbar-row:has(.map-profile-trigger) {
+    column-gap: 0.25rem;
+  }
+}
+@media (min-width: 1024px) {
+  .location-map :deep(.kalongan-profile) {
+    z-index: 501;
+  }
+}
+.map-profile-enter-active,
+.map-profile-leave-active {
+  transition:
+    transform 180ms ease-out,
+    opacity 180ms ease-out;
+}
+.map-profile-enter-from,
+.map-profile-leave-to {
+  opacity: 0;
+  transform: translateY(0.75rem);
+}
+@media (min-width: 1024px) {
+  .map-profile-enter-from,
+  .map-profile-leave-to {
+    transform: translateX(-0.75rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-profile-enter-active,
+  .map-profile-leave-active {
+    transition: none;
+  }
 }
 .map-controls {
   --map-control-size: 2.5rem;
