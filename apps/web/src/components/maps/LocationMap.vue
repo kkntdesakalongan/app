@@ -892,6 +892,9 @@ onBeforeUnmount(() => {
 :global(.dark) .location-map {
   --map-profile-highlight: #70e2cd;
 }
+.location-map:has(.map-helpers) {
+  --map-profile-clearance: 9rem;
+}
 @media (max-width: 639px) {
   .map-toolbar:has(.map-profile-trigger) {
     padding-inline: 1rem;

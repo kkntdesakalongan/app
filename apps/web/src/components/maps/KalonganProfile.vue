@@ -136,7 +136,7 @@ watch(
   z-index: 498;
   display: flex;
   flex-direction: column;
-  bottom: calc(var(--map-controls-bottom) + 6rem + var(--map-keyboard-offset, 0px));
+  bottom: calc(var(--map-controls-bottom) + var(--map-profile-clearance, 6rem) + var(--map-keyboard-offset, 0px));
   left: var(--map-controls-left);
   right: var(--map-controls-right);
   max-height: min(52dvh, calc(100dvh - 13rem - var(--map-keyboard-offset, 0px)));
