@@ -43,7 +43,7 @@ async function toggle(row: RoleAssignment) {
 
 <template>
   <div class="flex flex-col gap-4">
-    <ListView title="Role Assignments" v-bind="list">
+    <ListView title="Penugasan Peran" v-bind="list">
       <template #row-actions="{ record }">
         <Switch
           :model-value="record.assigned"

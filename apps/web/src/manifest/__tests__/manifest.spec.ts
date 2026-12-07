@@ -33,9 +33,9 @@ describe('navigation entrypoints', () => {
 
   it('keeps dashboard and settings entrypoints with their grants', () => {
     const settings = navigation.find((module) => module.name === 'settings')!
-    expect(settings.routes).toContainEqual({ to: { name: 'settings-users' }, permission: 'view-users', title: 'Users', icon: 'folder' })
-    expect(settings.routes).toContainEqual({ to: { name: 'settings-roles' }, permission: 'view-roles', title: 'Roles', icon: 'folder' })
-    expect(settings.routes).toContainEqual({ to: { name: 'settings-permissions' }, permission: 'view-permissions', title: 'Permissions', icon: 'folder' })
+    expect(settings.routes).toContainEqual({ to: { name: 'settings-users' }, permission: 'view-users', title: 'Pengguna', icon: 'folder' })
+    expect(settings.routes).toContainEqual({ to: { name: 'settings-roles' }, permission: 'view-roles', title: 'Peran', icon: 'folder' })
+    expect(settings.routes).toContainEqual({ to: { name: 'settings-permissions' }, permission: 'view-permissions', title: 'Izin', icon: 'folder' })
   })
 
   it('matches entrypoint subtrees at segment boundaries and prefers longest target', () => {

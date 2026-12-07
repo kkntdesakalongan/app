@@ -3,9 +3,10 @@ import { requiredE2eValue } from './state'
 
 test('session lifecycle: login, dashboard, reload, logout', async ({ authenticatedPage: page }) => {
   await page.goto('/dashboard')
-  await expect(page.getByText('Dashboard', { exact: true }).first()).toBeVisible()
+  // Teks nav Dasbor harus tetap terlihat setelah reload sesi.
+  await expect(page.getByText('Dasbor', { exact: true }).first()).toBeVisible()
   await page.reload()
-  await expect(page.getByText('Dashboard', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Dasbor', { exact: true }).first()).toBeVisible()
   const apiUrl = requiredE2eValue('E2E_API_URL')
   const me = await page.request.get(`${apiUrl}/me`)
   expect(me.ok()).toBe(true)

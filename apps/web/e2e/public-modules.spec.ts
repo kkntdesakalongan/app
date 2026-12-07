@@ -60,8 +60,8 @@ test('places a pin and shows it on both full-area maps', async ({ authenticatedP
     expect(response.status()).toBe(201)
     pinId = (await response.json()).data.id
     await page.goto('/disaster-reports')
-    await expect(page.getByRole('heading', { name: 'Disaster reports', exact: true })).toBeVisible()
-    await navigateWithoutMapFlash(page, /Dashboard$/)
+    await expect(page.getByRole('heading', { name: 'Laporan Bencana', exact: true })).toBeVisible()
+    await navigateWithoutMapFlash(page, /Dasbor$/)
     const dashboardMap = page.locator('.leaflet-container')
     await expect(dashboardMap).toBeVisible()
     await expect(page.getByRole('heading', { name: 'WebGIS', exact: true })).toBeVisible()
@@ -84,8 +84,8 @@ test('places a pin and shows it on both full-area maps', async ({ authenticatedP
     await expect(dashboardMap.locator('.leaflet-map-pane')).toHaveClass(/leaflet-zoom-anim/)
     await expect(dashboardMap.locator('.leaflet-map-pane')).not.toHaveClass(/leaflet-zoom-anim/)
     await page.screenshot({ path: '../../.local/verification/disaster-map/dashboard-polish.png' })
-    await navigateWithoutMapFlash(page, /Disaster reports$/)
-    await expect(page.getByRole('heading', { name: 'Disaster reports', exact: true })).toBeVisible()
+    await navigateWithoutMapFlash(page, /Laporan Bencana$/)
+    await expect(page.getByRole('heading', { name: 'Laporan Bencana', exact: true })).toBeVisible()
     await page.goto('/map')
     await page.getByRole('dialog', { name: 'Kalongan WebGIS' }).getByRole('button', { name: 'Lihat Peta', exact: true }).click()
     const publicMap = page.locator('.leaflet-container')
@@ -117,15 +117,17 @@ test('submits an anonymous report with a local image', async ({ browser, authent
   const page = await context.newPage()
   let reportId: string | undefined
   try {
-    await page.goto(`${process.env.E2E_WEB_URL}/disaster-reports/new`)
-    await page.getByRole('textbox', { name: 'Title', exact: true }).fill(`Flood proof ${Date.now()}`)
+    // Intake publik resmi di /create-report (bukan path lama /disaster-reports/new).
+    await page.goto(`${process.env.E2E_WEB_URL}/create-report`)
+    // Label form intake mengikuti Bahasa Indonesia di halaman produksi.
+    await page.getByRole('textbox', { name: 'Judul laporan', exact: true }).fill(`Flood proof ${Date.now()}`)
     await page
       .locator('input[type=file]')
       .setInputFiles({ name: 'flood.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=', 'base64') })
     const saved = page.waitForResponse((response) => response.url().endsWith('/api/public/disaster-reports/create') && response.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Submit', exact: true }).click()
+    await page.getByRole('button', { name: 'Kirim laporan', exact: true }).click()
     reportId = (await (await saved).json()).data.id
-    await expect(page.getByRole('heading', { name: 'Report submitted' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Laporan terkirim' })).toBeVisible()
     await authenticatedPage.goto('/disaster-reports')
     await expect(authenticatedPage.getByRole('columnheader', { name: /^Submitted at/ })).toBeVisible()
     await authenticatedPage.goto(`/disaster-reports/${reportId}/detail`)

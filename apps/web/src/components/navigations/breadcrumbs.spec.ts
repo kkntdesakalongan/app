@@ -14,18 +14,18 @@ const navigation: VisibleNavigationModule[] = [
   {
     kind: 'standalone',
     name: 'dashboard',
-    title: 'Dashboard',
+    title: 'Dasbor',
     icon: 'home',
-    description: 'Dashboard',
-    routes: [{ name: 'dashboard', title: 'Dashboard', icon: 'home', to: { name: 'dashboard' } }],
+    description: 'Dasbor',
+    routes: [{ name: 'dashboard', title: 'Dasbor', icon: 'home', to: { name: 'dashboard' } }],
   },
   {
     kind: 'module',
     name: 'settings',
-    title: 'Settings',
+    title: 'Pengaturan',
     icon: 'settings',
-    description: 'Settings',
-    routes: [{ name: 'settings-users', title: 'Users', icon: 'folder', to: { name: 'settings-users' } }],
+    description: 'Pengaturan',
+    routes: [{ name: 'settings-users', title: 'Pengguna', icon: 'folder', to: { name: 'settings-users' } }],
   },
 ]
 
@@ -37,13 +37,13 @@ async function breadcrumbs(path: string) {
 
 describe('routeBreadcrumbs', () => {
   it('uses a single current item for a navigation entrypoint', async () => {
-    expect(await breadcrumbs('/dashboard')).toEqual([{ label: 'Dashboard' }])
+    expect(await breadcrumbs('/dashboard')).toEqual([{ label: 'Dasbor' }])
   })
 
   it('builds full hierarchy without exposing dynamic record ids', async () => {
     expect(await breadcrumbs('/settings/users/42/detail/role-assignments')).toEqual([
-      { label: 'Settings' },
-      { label: 'Users', to: { name: 'settings-users' } },
+      { label: 'Pengaturan' },
+      { label: 'Pengguna', to: { name: 'settings-users' } },
       { label: 'Detail' },
       { label: 'Role' },
       { label: 'Assignments' },

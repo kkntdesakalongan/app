@@ -43,7 +43,7 @@ async function toggle(row: RolePermission) {
 </script>
 
 <template>
-  <ListView v-bind="list" title="Permissions" :export="false">
+  <ListView v-bind="list" title="Izin" :export="false">
     <template #cell:assigned="{ record }">
       <Switch
         :model-value="assigned(record)"

@@ -2,7 +2,7 @@
 
 Design: [design.md](design.md)
 
-Public intake is at `/disaster-reports/new`. Administrator management is at
+Public intake is at `/create-report`. Administrator management is at
 `/disaster-reports`. Images are stored with the report as validated data URLs.
 They do not use the general file store. A public submission returns only its ID.
 

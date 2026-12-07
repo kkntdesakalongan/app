@@ -16,7 +16,8 @@ test('A-1 A-3 permission paging and optimistic updates', async ({ authenticatedP
     })
   await expect(page).toHaveURL(/\/settings\/roles\/.+\/detail/)
 
-  const permissions = page.locator('section.is-list-view', { hasText: 'Permissions' }).last()
+  // Judul list izin mengikuti label Bahasa Indonesia.
+  const permissions = page.locator('section.is-list-view', { hasText: 'Izin' }).last()
   await expect(permissions.getByRole('table')).toBeVisible()
   await expect(permissions.locator('nav[aria-label="Pagination"]')).toBeVisible()
   await expect(permissions.getByText(/Showing data \d+–\d+ out of \d+/)).toBeVisible()
@@ -51,7 +52,7 @@ test('A-3 failed permission update', async ({ authenticatedPage: page }) => {
     })
   await expect(page).toHaveURL(/\/settings\/roles\/.+\/detail/)
 
-  const permissions = page.locator('section.is-list-view', { hasText: 'Permissions' }).last()
+  const permissions = page.locator('section.is-list-view', { hasText: 'Izin' }).last()
   await expect(permissions.getByRole('table')).toBeVisible()
 
   await page.route('**/roles/*/permissions/*', async (route) => {

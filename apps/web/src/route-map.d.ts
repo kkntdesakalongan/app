@@ -251,8 +251,8 @@ declare module 'vue-router/auto-routes' {
     'not-found': RouteRecordInfo<
       'not-found',
       '/:path(.*)',
-      { path: ParamValue<true> },
-      { path: ParamValue<false> },
+      Record<never, never>,
+      Record<never, never>,
       | never
     >,
   }

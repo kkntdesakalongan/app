@@ -1,22 +1,23 @@
 import { defineNavigation, type NavigationDirect, type NavigationEntry, type NavigationIcon, type NavigationModule } from './contract'
 
+// Label navigasi admin memakai Bahasa Indonesia agar selaras dengan sisi publik.
 export const navigation = defineNavigation([
-  { kind: 'standalone', name: 'dashboard', title: 'Dashboard', icon: 'home', description: 'Dashboard', routes: [{ to: { name: 'dashboard' }, permission: null, title: 'Dashboard', icon: 'home' }] },
+  { kind: 'standalone', name: 'dashboard', title: 'Dasbor', icon: 'home', description: 'Dasbor', routes: [{ to: { name: 'dashboard' }, permission: null, title: 'Dasbor', icon: 'home' }] },
   {
     kind: 'standalone',
     name: 'map-pins',
-    title: 'Map pins',
-    description: 'Map pins',
+    title: 'Pin Peta',
+    description: 'Pin Peta',
     icon: 'map-pin',
-    routes: [{ to: { name: 'map-pins' }, permission: 'view-map-pins', title: 'Map pins', icon: 'map-pin' }],
+    routes: [{ to: { name: 'map-pins' }, permission: 'view-map-pins', title: 'Pin Peta', icon: 'map-pin' }],
   },
   {
     kind: 'standalone',
     name: 'disaster-reports',
-    title: 'Disaster reports',
-    description: 'Disaster reports',
+    title: 'Laporan Bencana',
+    description: 'Laporan Bencana',
     icon: 'alarm-warning',
-    routes: [{ to: { name: 'disaster-reports' }, permission: 'view-disaster-reports', title: 'Disaster reports', icon: 'alarm-warning' }],
+    routes: [{ to: { name: 'disaster-reports' }, permission: 'view-disaster-reports', title: 'Laporan Bencana', icon: 'alarm-warning' }],
   },
   {
     kind: 'module',
@@ -29,14 +30,14 @@ export const navigation = defineNavigation([
   {
     kind: 'module',
     name: 'settings',
-    title: 'Settings',
+    title: 'Pengaturan',
     icon: 'settings',
-    description: 'Settings',
+    description: 'Pengaturan',
     routes: [
-      { to: { name: 'settings-users' }, permission: 'view-users', title: 'Users', icon: 'folder' },
-      { to: { name: 'settings-roles' }, permission: 'view-roles', title: 'Roles', icon: 'folder' },
+      { to: { name: 'settings-users' }, permission: 'view-users', title: 'Pengguna', icon: 'folder' },
+      { to: { name: 'settings-roles' }, permission: 'view-roles', title: 'Peran', icon: 'folder' },
       { to: { name: 'settings-gis-data' }, permission: 'view-gis-data', title: 'Data GIS', icon: 'folder' },
-      { to: { name: 'settings-permissions' }, permission: 'view-permissions', title: 'Permissions', icon: 'folder' },
+      { to: { name: 'settings-permissions' }, permission: 'view-permissions', title: 'Izin', icon: 'folder' },
     ],
   },
 ] as const satisfies readonly NavigationModule[])
