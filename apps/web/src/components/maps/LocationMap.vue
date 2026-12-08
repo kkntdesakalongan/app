@@ -643,7 +643,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="location-map absolute inset-0 isolate">
+  <div class="location-map absolute inset-0 isolate" :class="{ 'location-map-full': publicMap }">
     <svg width="0" height="0" aria-hidden="true" class="pointer-events-none absolute text-info">
       <defs>
         <radialGradient :id="detectionFillId">
@@ -1219,11 +1219,11 @@ onBeforeUnmount(() => {
 .public-map-viewport .location-map {
   --map-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
 }
-.public-map-viewport .map-secondary-controls {
+.location-map-full .map-secondary-controls {
   z-index: 499;
 }
 @media (min-width: theme('screens.lg')) {
-  .public-map-viewport .map-secondary-controls {
+  .location-map-full .map-secondary-controls {
     padding-bottom: calc(var(--map-control-size) + 0.5rem);
   }
   .map-public-search {
@@ -1285,7 +1285,7 @@ onBeforeUnmount(() => {
 .map-attribution .leaflet-control-attribution a {
   @apply text-on-surface-variant underline-offset-2 hover:underline;
 }
-.public-map-viewport .map-toolbar {
+.location-map-full .map-toolbar {
   padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
   padding-left: max(1rem, env(safe-area-inset-left, 0px));
   padding-right: max(1rem, env(safe-area-inset-right, 0px));
