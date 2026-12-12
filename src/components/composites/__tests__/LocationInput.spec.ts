@@ -3,7 +3,7 @@ import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue'
 import type { Coordinate, LocationOperations, LocationPrediction } from '../../../contracts'
 import LocationInput from '../form-inputs/LocationInput.vue'
 import { FrameworkPlugin } from '../../../adapters/plugin'
-import { createFrameworkQueryClient } from '../../../query'
+import { createFrameworkQueryClient } from '../../../query/client'
 
 vi.mock('vue3-google-map', async () => {
   const { defineComponent, h } = await import('vue')
@@ -41,11 +41,6 @@ vi.mock('../../inputs/SearchBox.vue', async () => {
   }
 })
 
-vi.mock('../../base/Tooltip.vue', async () => {
-  const { defineComponent } = await import('vue')
-  return { default: defineComponent({ setup(_, { slots }) { return () => slots.trigger?.({}) } }) }
-})
-
 vi.mock('../../base/Icon.vue', async () => {
   const { defineComponent, h } = await import('vue')
   return { default: defineComponent({ render: () => h('span') }) }
@@ -78,7 +73,7 @@ async function flush() {
 }
 
 function searchInput(host: HTMLElement) {
-  return host.querySelector<HTMLInputElement>('input[placeholder="Cari lokasi..."]')!
+  return host.querySelector<HTMLInputElement>('input[role="combobox"]')!
 }
 
 function enter(inputElement: HTMLInputElement, value: string) {
@@ -125,7 +120,7 @@ describe('LocationInput model form', () => {
     await flush()
     enter(searchInput(view.host), 'missing')
     await flush()
-    expect(view.host.textContent).toContain('Mencari...')
+    expect(view.host.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Searching…')
     expect(view.host.textContent).not.toContain('No results')
     pending.resolve([])
     await flush()
@@ -149,9 +144,7 @@ describe('LocationInput model form', () => {
     await flush()
     expect(view.model.value).toEqual({ lat: -6, lng: 111 })
     expect(view.host.querySelector('[role="option"]')).toBeNull()
-    searchInput(view.host).click()
-    await flush()
-    expect(view.host.querySelector('[role="option"]')?.textContent).toContain('Harbor')
+    expect(searchInput(view.host).placeholder).toBe('Harbor')
   })
 
   it('uses a unique generated input id and keeps explicit ids', async () => {
@@ -192,7 +185,7 @@ describe('LocationInput model form', () => {
 
     await flush()
 
-    expect(view.host.textContent).toContain('Map configuration failed.')
+    expect(view.host.textContent).toContain('Unable to load map.')
   })
 
   it('selects coordinates without exposing provider metadata and clears the position', async () => {
@@ -206,6 +199,7 @@ describe('LocationInput model form', () => {
     const view = mountLocation(operations)
     await flush()
 
+    await vi.dynamicImportSettled()
     expect(operations.mapConfig).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) })
     expect(view.host.querySelector('.location-map')?.getAttribute('data-api-key')).toBe('map-key')
 
@@ -227,7 +221,7 @@ describe('LocationInput model form', () => {
     expect(view.model.value).toEqual({ lat: -6, lng: 111 })
 
     expect(view.host.querySelectorAll('input')).toHaveLength(1)
-    const clear = [...view.host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'Clear location')
+    const clear = view.host.querySelector<HTMLButtonElement>('button[aria-label="Clear location"]')
     if (!clear) throw new Error('Clear location did not render.')
     clear.click()
     await flush()
@@ -302,7 +296,7 @@ describe('LocationInput model form', () => {
     const view = mountLocation(operations)
     await flush()
 
-    view.host.querySelector<HTMLButtonElement>('button[aria-label="Gunakan lokasi saat ini"]')!.click()
+    view.host.querySelector<HTMLButtonElement>('button[aria-label="Use current location"]')!.click()
     enter(searchInput(view.host), 'harbor')
     await flush()
     const suggestion = [...view.host.querySelectorAll<HTMLButtonElement>('[role="option"]')]
@@ -337,7 +331,7 @@ describe('LocationInput model form', () => {
     }
     const view = mountLocation(operations)
     await flush()
-    view.host.querySelector<HTMLButtonElement>('button[aria-label="Gunakan lokasi saat ini"]')!.click()
+    view.host.querySelector<HTMLButtonElement>('button[aria-label="Use current location"]')!.click()
     view.app.unmount()
 
     if (!completeLocation) throw new Error('Geolocation did not start.')
