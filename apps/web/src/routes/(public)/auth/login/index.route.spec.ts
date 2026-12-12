@@ -127,6 +127,21 @@ describe('login route', () => {
     wrapper.unmount()
   })
 
+  it('reports a rejected site address without blaming the credentials', async () => {
+    mocks.signIn.mockResolvedValue(Response.json({ error: 'INVALID_ORIGIN', message: 'Invalid origin' }, { status: 403 }))
+
+    const wrapper = mountLogin()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Alamat situs tidak diizinkan untuk masuk')
+    expect(wrapper.text()).not.toContain('Email atau password tidak valid')
+    expect(mocks.refreshIdentity).not.toHaveBeenCalled()
+    expect(wrapper.find('form button').attributes('disabled')).toBeUndefined()
+
+    wrapper.unmount()
+  })
+
   it('shows a controlled permission error and cleans up after a failed permission response', async () => {
     mocks.signIn.mockResolvedValue(Response.json({ user: { id: 'user-1', name: 'Alice', email: 'alice@example.com' } }))
     mocks.refreshIdentity.mockRejectedValue(new Error('Identity lookup failed'))

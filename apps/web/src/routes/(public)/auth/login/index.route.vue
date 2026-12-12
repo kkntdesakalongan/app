@@ -16,6 +16,7 @@ const loading = ref(false)
 const formData = ref({ email: '', password: '' })
 
 const INVALID_CREDENTIALS_MESSAGE = 'Email atau password tidak valid'
+const ORIGIN_ERROR_MESSAGE = 'Alamat situs tidak diizinkan untuk masuk. Hubungi administrator.'
 const CONNECTION_ERROR_MESSAGE = 'Tidak dapat terhubung ke server. Silakan coba lagi'
 const PERMISSION_ERROR_MESSAGE = 'Gagal memuat akses aplikasi. Silakan coba lagi'
 const NO_DESTINATION_MESSAGE = 'Tidak ada halaman yang dapat diakses oleh akun ini'
@@ -58,9 +59,9 @@ async function login() {
 
     await router.push(destination)
   } catch (error) {
-    if (failureStage === 'sign-in' && error instanceof ApiError && error.status && error.status >= 400 && error.status < 500 && !error.postWrite) {
-      await rejectLogin(INVALID_CREDENTIALS_MESSAGE, false)
-      return
+    if (failureStage === 'sign-in' && error instanceof ApiError) {
+      if (error.code === 'INVALID_ORIGIN') return await rejectLogin(ORIGIN_ERROR_MESSAGE, false)
+      if (error.status === 401 || error.code === 'INVALID_EMAIL') return await rejectLogin(INVALID_CREDENTIALS_MESSAGE, false)
     }
     await rejectLogin(failureStage === 'identity' ? PERMISSION_ERROR_MESSAGE : CONNECTION_ERROR_MESSAGE, sessionEstablished, failureStage === 'identity')
   } finally {
