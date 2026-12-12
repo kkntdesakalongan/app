@@ -1,8 +1,8 @@
-import { createEntity } from '@southneuhof/sprindle/entity'
+import { defineEntity } from '@southneuhof/sprindle/entity'
 import { roleCreateSchema, roleSelectSchema, roleUpdateSchema } from './schema'
 import { roles } from './roles.table'
 
-export const role = createEntity({
+export const role = defineEntity('roles', {
   table: roles,
   schemas: {
     create: roleCreateSchema,

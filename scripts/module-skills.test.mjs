@@ -55,5 +55,7 @@ test('API test entrypoints require the explicit test environment and migrations 
   assert.ok(preflight >= 0, 'test migration must run the database preflight')
   assert.ok(migration >= 0, 'test migration command must be present')
   assert.ok(preflight < migration, 'database preflight must run before migrations')
-  for (const name of ['test', 'test:focused', 'db:seed:test']) assert.ok(scripts[name].includes('pnpm run db:migrate:test &&'), name)
+  for (const name of ['test', 'test:focused']) assert.ok(scripts[name].startsWith('pnpm run test:prepare &&'), name)
+  assert.ok(scripts['test:prepare'].endsWith(' && pnpm run db:migrate:test'))
+  assert.ok(scripts['db:seed:test'].startsWith('pnpm run db:migrate:test &&'))
 })

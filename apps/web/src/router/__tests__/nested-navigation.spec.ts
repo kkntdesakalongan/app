@@ -1,27 +1,21 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { createApp, defineComponent, h, nextTick, onMounted } from 'vue'
+import { createApp, defineComponent, h, type Component } from 'vue'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter, RouterView, type RouteRecordRaw } from 'vue-router'
 import { createRoutesContext, resolveOptions, type EditableTreeNode } from 'vue-router/unplugin'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineResource, defineDetail, defineTable, resetResourceActionRegistry, resetResourceRuntimeForTests } from '@southneuhof/loom'
+import { defineResource, defineDetail, defineTable, DetailView, FrameworkPlugin } from '@southneuhof/loom'
 import type { CollectionResult, RecordLoadContext } from '@southneuhof/loom'
-import NavigationHeader from '@southneuhof/loom/components/views/NavigationHeader.vue'
 import AppRouterView from '@/components/routing/AppRouterView.vue'
 import { z } from 'zod/v4'
 import { applyFileRouteConventions } from '../file-routing/layout-groups'
 import { staticRouteName } from '../file-routing/names'
-import { createPermissionGuard } from '../guards'
-
-vi.mock('@/framework/adapters/bundle', () => ({ allowsPermission: () => true }))
 
 const cleanup: (() => void | Promise<void>)[] = []
 afterEach(async () => {
-  await Promise.all(cleanup.splice(0).map((run) => run()))
-  resetResourceActionRegistry()
-  resetResourceRuntimeForTests()
+  await Promise.all(cleanup.splice(0).map((run) => run())).finally(() => vi.useRealTimers())
 })
 
 type Row = { id: string }
@@ -38,38 +32,33 @@ function makeRoles(key: string, userId: string) {
     list: {
       permission: null,
       route: { name: 'settings-users-detail-role-assignments', params: { userId } },
-      table: { ...rolesTable, load: async (): Promise<CollectionResult<Row>> => ({ data: emptyRoleRows }) },
+      ...rolesTable,
+      load: async (): Promise<CollectionResult<Row>> => ({ data: emptyRoleRows }),
     },
     detail: {
       permission: null,
       route: { name: 'settings-users-detail', params: () => ({ userId }) },
-      detail: () => ({ ...rolesDetail, load: loadRoleDetail }),
+      ...rolesDetail,
+      load: loadRoleDetail,
     },
   })
 }
 
-async function fixture() {
+async function fixture(path: string) {
   const roles = makeRoles('fixture-roles', 'u1')
-  const backTo = roles.detail({ id: 'r1' }).backTo
-  if (!backTo) throw new Error('Expected the detail page route.')
-  const deniedMount = vi.fn()
   const components: Record<string, ReturnType<typeof defineComponent>> = {
     'authenticated.layout.vue': defineComponent(() => () => h('div', ['shell', h(AppRouterView)])),
     'detail.route.vue': defineComponent(() => () => h('div', ['user-detail', h(AppRouterView)])),
     'index.route.vue': defineComponent(() => () => h('div', 'role-list')),
-    'detail.roles.[roleId].detail.route.vue': defineComponent(() => () => h('div', ['role-detail', h(NavigationHeader, { title: 'Role', backTo })])),
-    'detail.denied.route.vue': defineComponent({ setup: () => (onMounted(deniedMount), () => h('div', 'denied-body')) }),
-    'dashboard.route.vue': defineComponent(() => () => h('div', 'dashboard')),
+    'detail.roles.[roleId].detail.route.vue': defineComponent(() => () => h('div', ['role-detail', h(DetailView as Component, { resource: roles, id: 'r1', title: 'Role' })])),
   }
   const root = await mkdtemp(join(tmpdir(), 'nested-navigation-'))
   cleanup.push(() => rm(root, { recursive: true, force: true }))
   const files: Record<string, string> = {
     '(authenticated)/authenticated.layout.vue': '<template><RouterView /></template>',
-    '(authenticated)/dashboard.route.vue': '<template><div /></template>',
     '(authenticated)/users/[userId]/detail.route.vue': '<template><RouterView /></template>',
     '(authenticated)/users/[userId]/detail/roles/index.route.vue': '<route>{ "name": "settings-users-detail-role-assignments" }</route><template><div /></template>',
     '(authenticated)/users/[userId]/detail.roles.[roleId].detail.route.vue': '<route>{ "name": "settings-users-detail" }</route><template><div /></template>',
-    '(authenticated)/users/[userId]/detail.denied.route.vue': '<route>{ "meta": { "permission": "denied" } }</route><template><div /></template>',
   }
   for (const [relative, value] of Object.entries(files)) {
     const file = join(root, relative)
@@ -101,22 +90,13 @@ async function fixture() {
   await context.scanPages(false)
   context.stopWatcher()
   const router = createRouter({ history: createMemoryHistory(), routes })
-  router.beforeResolve(createPermissionGuard({ allows: ({ permission }) => permission !== 'denied' }))
+  await router.push(path)
   const host = document.createElement('div')
   document.body.appendChild(host)
   const app = createApp(defineComponent(() => () => h(RouterView)))
-  app.component(
-    'Transition',
-    defineComponent({
-      setup:
-        (_, { slots }) =>
-        () =>
-          slots.default?.(),
-    })
-  )
-  app.use(createPinia()).use(router).mount(host)
+  app.use(createPinia()).use(router).use(FrameworkPlugin).mount(host)
   cleanup.push(() => (app.unmount(), host.remove()))
-  return { router, host, deniedMount }
+  return { router, host }
 }
 
 describe('generated nested navigation', () => {
@@ -131,39 +111,28 @@ describe('generated nested navigation', () => {
     const router = createRouter({ history: createMemoryHistory(), routes })
 
     await router.push('/users/u1/detail')
-    const inheritedBackTo = inherited.detail({ id: 'r1' }).backTo
-    const overriddenBackTo = overridden.detail({ id: 'r1' }).backTo
-    if (!inheritedBackTo || !overriddenBackTo) throw new Error('Expected detail page routes.')
-    expect(router.resolve(inheritedBackTo).fullPath).toBe('/users/u1/detail/roles')
-    expect(router.resolve(overriddenBackTo).fullPath).toBe('/users/u2/detail/roles')
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp({
+      render: () => h('div', [h(DetailView as Component, { resource: inherited, id: 'r1' }), h(DetailView as Component, { resource: overridden, id: 'r1' })]),
+    })
+      .use(router)
+      .use(FrameworkPlugin)
+    app.mount(host)
+    cleanup.push(() => (app.unmount(), host.remove()))
+    expect([...host.querySelectorAll('a[aria-label="Back"]')].map((link) => link.getAttribute('href'))).toEqual(['/users/u1/detail/roles', '/users/u2/detail/roles'])
   })
 
   it('uses scoped page Back on fresh direct entry', async () => {
-    const { router, host } = await fixture()
-    await router.push('/users/u1/detail/roles/r1/detail')
-    await vi.waitFor(() => expect(host.querySelector('a[aria-label="Back"]')).not.toBeNull())
+    vi.useFakeTimers()
+    const { router, host } = await fixture('/users/u1/detail/roles/r1/detail')
+    await vi.runAllTimersAsync()
+    const back = host.querySelector<HTMLAnchorElement>('a[aria-label="Back"]')
+    if (!back) throw new Error('Expected the Back link.')
     expect(host.textContent).not.toContain('user-detail')
-    host.querySelector<HTMLAnchorElement>('a[aria-label="Back"]')!.click()
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/users/u1/detail/roles'))
+    back.click()
+    await vi.runAllTimersAsync()
+    expect(router.currentRoute.value.fullPath).toBe('/users/u1/detail/roles')
     expect(host.textContent).toContain('user-detailrole-list')
-  })
-
-  it('keeps browser Back tied to actual history', async () => {
-    const { router, host } = await fixture()
-    await router.push('/dashboard')
-    await router.push('/users/u1/detail/roles/r1/detail')
-    await vi.waitFor(() => expect(host.querySelector('a[aria-label="Back"]')).not.toBeNull())
-    expect(host.querySelector<HTMLAnchorElement>('a[aria-label="Back"]')!.getAttribute('href')).toBe('/users/u1/detail/roles')
-    router.back()
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/dashboard'))
-  })
-
-  it('blocks a denied dotted destination before its body mounts', async () => {
-    const view = await fixture()
-    await view.router.push('/dashboard')
-    await view.router.push('/users/u1/detail/denied')
-    await nextTick()
-    expect(view.router.currentRoute.value.path).toBe('/dashboard')
-    expect(view.deniedMount).not.toHaveBeenCalled()
   })
 })

@@ -23,34 +23,32 @@ const resource = defineResource({
   list: {
     permission: 'view-users',
     route: { name: 'settings-users' },
-    table: { ...table, load: async () => ({ data: [{ id: '1', name: 'One' }] }) },
+    ...table,
+    load: async () => ({ data: [{ id: '1', name: 'One' }] }),
   },
-  create: { permission: 'create-users', route: { name: 'settings-users-create' }, form: createForm },
+  create: { permission: 'create-users', route: { name: 'settings-users-create' }, ...createForm },
   detail: {
     permission: 'view-users',
     route: { name: 'settings-users-detail', params: (id) => ({ userId: id }) },
-    detail: () => ({ ...detail, load: loadDetail }),
+    ...detail,
+    load: loadDetail,
   },
   update: {
     permission: 'update-users',
     route: { name: 'settings-users-edit', params: (id) => ({ userId: id }) },
-    form: ({ id }) => ({
-      ...updateForm,
-      load: async () => ({ name: 'One' }),
-      submit: async (input: (typeof updateSchema)['_output']) => ({ id, name: input.name ?? 'One' }),
-    }),
+    load: async ({ id }) => ({ id: String(id), name: 'One' }),
+    ...updateForm,
+    submit: async (input: z.output<typeof updateSchema>, { id }) => ({ id, name: input.name ?? 'One' }),
   },
 })
 
-resource.list().table.load({ query: {}, searchParameters: {} })
-resource.create().form.submit({ name: 'One' })
-resource.detail({ id: '1' }).detail.load({ searchParameters: {} })
-resource.update({ id: '1' }).form.submit({ name: 'Updated' })
+resource.detail?.load({ id: '1' })
 
 const invalidRoute = {
   permission: 'view-users',
   route: { name: 'settings-users-detail', params: { roleId: '1' } },
-  table: { ...table, load: async () => ({ data: [{ id: '1', name: 'One' }] }) },
+  ...table,
+  load: async () => ({ data: [{ id: '1', name: 'One' }] }),
 }
 
 defineResource({

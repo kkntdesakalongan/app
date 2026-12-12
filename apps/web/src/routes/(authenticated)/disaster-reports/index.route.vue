@@ -2,4 +2,4 @@
 import { ListView } from '@southneuhof/loom'
 import { resource } from './disaster-reports.resource'
 </script>
-<template><ListView v-bind="resource.list()" title="Laporan Bencana" /></template>
+<template><ListView :resource="resource" title="Laporan Bencana" /></template>

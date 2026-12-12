@@ -5,5 +5,5 @@
   "semi": false,
   "singleQuote": true,
   "printWidth": 200,
-  "ignorePatterns": ["env/**", "node_modules/**", ".vscode/**", "favicons/**", "public/**", "src/assets/lib/tinymce/**", "src/route-map.d.ts", "dist/**", "build/**", "coverage/**"]
+  "ignorePatterns": ["env/**", "node_modules/**", ".vscode/**", "favicons/**", "public/**", "src/route-map.d.ts", "src/api/schema.d.ts", "src/api/meta.ts", "dist/**", "build/**", "coverage/**"]
 }

@@ -3,14 +3,10 @@
   "include": [
     "env.d.ts",
     "src/**/*",
-    "src/**/*.vue",
-    "../../packages/sdk/src/**/*",
-    "../../packages/loom/src/**/*",
-    "../../packages/utilities/src/**/*"
+    "src/**/*.vue"
   ],
   "exclude": [
     "src/**/__tests__/*",
-    "../../packages/sdk/src/__tests__/*",
     "../../packages/loom/src/**/__tests__/*",
     "../../packages/utilities/src/**/__tests__/*",
     "../../packages/loom/src/**/__type-tests__/**/*"
@@ -23,24 +19,6 @@
       ],
       "vue3-google-map": [
         "./node_modules/vue3-google-map/dist/types/index.d.ts"
-      ],
-      "@southneuhof/sdk": [
-        "./../../packages/sdk/src/index.ts"
-      ],
-      "@southneuhof/sdk/*": [
-        "./../../packages/sdk/src/*"
-      ],
-      "@southneuhof/sprindle": [
-        "./../../packages/sprindle/src/index.ts"
-      ],
-      "@southneuhof/sprindle/*": [
-        "./../../packages/sprindle/src/*"
-      ],
-      "@southneuhof/loom": [
-        "./../../packages/loom/src/index.ts"
-      ],
-      "@southneuhof/loom/*": [
-        "./../../packages/loom/src/*"
       ],
       "@southneuhof/utilities": [
         "./../../packages/utilities/src/index.ts"
@@ -56,6 +34,7 @@
   },
   "vueCompilerOptions": {
     "strictTemplates": true,
+    "dataAttributes": ["data-*"],
     "checkUnknownProps": true,
     "checkUnknownEvents": false,
     "checkUnknownDirectives": false,

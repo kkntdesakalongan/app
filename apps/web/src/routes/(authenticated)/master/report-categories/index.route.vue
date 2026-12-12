@@ -2,4 +2,4 @@
 import { ListView } from '@southneuhof/loom'
 import { resource } from './report-categories.resource'
 </script>
-<template><ListView v-bind="resource.list()" title="Kategori Laporan" /></template>
+<template><ListView :resource="resource" title="Kategori Laporan" /></template>

@@ -1,5 +1,5 @@
 import type { Feature } from 'geojson'
-import { progeoDatasets, type ProgeoCode } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+import { progeoDatasets, type ProgeoCode } from '@kalongan/gis'
 import { commodityPhotos } from '@/assets/commodities/photos'
 
 const labels: Readonly<Record<string, string>> = {

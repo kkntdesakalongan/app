@@ -1,20 +1,10 @@
 import type { Feature } from 'geojson'
 import type { PathOptions } from 'leaflet'
-import type Icon from '@southneuhof/loom/components/base/Icon.vue'
-import {
-  evacuationKinds,
-  evacuationSupportingDatasets,
-  isProgeoDataset,
-  landUseLegend,
-  progeoDatasets,
-  vulnerabilityClasses,
-  vulnerabilityDatasets,
-  type ProgeoCode,
-} from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+import type { RemixIconName } from '@southneuhof/loom'
+import { evacuationKinds, evacuationSupportingDatasets, isProgeoDataset, landUseLegend, progeoDatasets, vulnerabilityClasses, vulnerabilityDatasets, type ProgeoCode } from '@kalongan/gis'
 
 type PointDataset = Extract<(typeof progeoDatasets | typeof evacuationSupportingDatasets)[number], { geometry: 'point' }>['code']
-type IconName = InstanceType<typeof Icon>['$props']['name']
-type LegendEntry = { label: string; color: string } & ({ symbol: 'point'; icon: IconName } | { symbol?: 'line' | 'outline' })
+type LegendEntry = { label: string; color: string } & ({ symbol: 'point'; icon: RemixIconName } | { symbol?: 'line' | 'outline' })
 
 const evacuationStyles = {
   'longsor-tes': { label: 'Rute dari longsor ke TES', color: '#c2410c', symbol: 'line' },
@@ -30,7 +20,7 @@ const pointIcons = {
   masjid: 'moon-clear',
   posyandu: 'parent',
   puskesmas: 'hospital',
-} satisfies Record<PointDataset, IconName>
+} satisfies Record<PointDataset, RemixIconName>
 
 export function evacuationStyle(feature?: Feature) {
   const kind = evacuationKinds.find((value) => value === feature?.properties?.kind)

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
-import { legacyRolesRedirect, normalizeHashUrl, normalizeLegacyHashLocation } from '../legacy-urls'
+import { legacyViewRedirect, normalizeHashUrl, normalizeLegacyHashLocation } from '../legacy-urls'
 
-const location = (query: Record<string, string | string[]>) => ({ query }) as unknown as RouteLocationNormalized
+const location = (query: Record<string, string | string[]>) => ({ path: '/', query }) as unknown as RouteLocationNormalized
 
 describe('legacy hash URLs', () => {
   it('rewrites a hash route to its history-mode path', () => {
@@ -31,19 +31,29 @@ describe('legacy hash URLs', () => {
   })
 })
 
+describe('old record paths', () => {
+  it.each(['roles', 'users'])('redirects old %s bookmarks and keeps their query and hash', (feature) => {
+    const path = `/settings/${feature}/7`
+    const query = { tab: ['summary', 'metadata'], flag: null }
+    const hash = '#activity'
+    expect(legacyViewRedirect({ ...location({}), path, query, hash })).toEqual({ path: `${path}/detail`, query, hash })
+    expect(legacyViewRedirect({ ...location({}), path: `/settings/${feature}/create` })).toBeUndefined()
+  })
+})
+
 describe('legacy roles query-state URLs', () => {
   it('ignores routes without the legacy view parameter', () => {
-    expect(legacyRolesRedirect(location({}))).toBeUndefined()
+    expect(legacyViewRedirect(location({}))).toBeUndefined()
   })
 
   it('redirects every known view to its route', () => {
-    expect(legacyRolesRedirect(location({ roles_view: 'list' }))).toEqual({ path: '/settings/roles', query: {} })
-    expect(legacyRolesRedirect(location({ roles_view: 'detail', roles_id: '7' }))).toEqual({ path: '/settings/roles/7', query: {} })
-    expect(legacyRolesRedirect(location({ roles_view: 'update', roles_id: '7' }))).toEqual({ path: '/settings/roles/7/edit', query: {} })
+    expect(legacyViewRedirect(location({ roles_view: 'list' }))).toEqual({ path: '/settings/roles', query: {} })
+    expect(legacyViewRedirect(location({ roles_view: 'detail', roles_id: '7' }))).toEqual({ path: '/settings/roles/7/detail', query: {} })
+    expect(legacyViewRedirect(location({ roles_view: 'update', roles_id: '7' }))).toEqual({ path: '/settings/roles/7/edit', query: {} })
   })
 
   it('preserves unrelated query values', () => {
-    expect(legacyRolesRedirect(location({ roles_view: 'list', tab: 'summary' }))).toEqual({
+    expect(legacyViewRedirect(location({ roles_view: 'list', tab: 'summary' }))).toEqual({
       path: '/settings/roles',
       query: { tab: 'summary' },
     })
@@ -52,17 +62,17 @@ describe('legacy roles query-state URLs', () => {
   it('falls back to the list with a diagnostic for unknown or malformed views', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
-    expect(legacyRolesRedirect(location({ roles_view: 'archive' }))).toEqual({ path: '/settings/roles', query: {} })
-    expect(legacyRolesRedirect(location({ roles_view: 'create' }))).toEqual({ path: '/settings/roles', query: {} })
-    expect(legacyRolesRedirect(location({ roles_view: 'detail' }))).toEqual({ path: '/settings/roles', query: {} })
+    expect(legacyViewRedirect(location({ roles_view: 'archive' }))).toEqual({ path: '/settings/roles', query: {} })
+    expect(legacyViewRedirect(location({ roles_view: 'create' }))).toEqual({ path: '/settings/roles', query: {} })
+    expect(legacyViewRedirect(location({ roles_view: 'detail' }))).toEqual({ path: '/settings/roles', query: {} })
     expect(warn).toHaveBeenCalledTimes(3)
 
     warn.mockRestore()
   })
 
   it('accepts repeated query parameters', () => {
-    expect(legacyRolesRedirect(location({ roles_view: ['detail'], roles_id: ['7'] }))).toEqual({
-      path: '/settings/roles/7',
+    expect(legacyViewRedirect(location({ roles_view: ['detail'], roles_id: ['7'] }))).toEqual({
+      path: '/settings/roles/7/detail',
       query: {},
     })
   })
@@ -70,15 +80,15 @@ describe('legacy roles query-state URLs', () => {
 
 describe('legacy users query-state URLs', () => {
   it('redirects the views the users screen supported', () => {
-    expect(legacyRolesRedirect(location({ users_view: 'list' }))).toEqual({ path: '/settings/users', query: {} })
-    expect(legacyRolesRedirect(location({ users_view: 'detail', users_id: '7' }))).toEqual({ path: '/settings/users/7', query: {} })
-    expect(legacyRolesRedirect(location({ users_view: 'update', users_id: '7' }))).toEqual({ path: '/settings/users/7/edit', query: {} })
+    expect(legacyViewRedirect(location({ users_view: 'list' }))).toEqual({ path: '/settings/users', query: {} })
+    expect(legacyViewRedirect(location({ users_view: 'detail', users_id: '7' }))).toEqual({ path: '/settings/users/7/detail', query: {} })
+    expect(legacyViewRedirect(location({ users_view: 'update', users_id: '7' }))).toEqual({ path: '/settings/users/7/edit', query: {} })
   })
 
   it('falls back to the users list for views the backend never supported', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
-    expect(legacyRolesRedirect(location({ users_view: 'create' }))).toEqual({ path: '/settings/users', query: {} })
+    expect(legacyViewRedirect(location({ users_view: 'create' }))).toEqual({ path: '/settings/users', query: {} })
     expect(warn).toHaveBeenCalledOnce()
 
     warn.mockRestore()

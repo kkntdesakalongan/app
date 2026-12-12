@@ -1,8 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": ["PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN", "CARTA_OPENAPI_SOURCE", "VITE_API_URL", "VITE_GEOAPIFY_API_KEY", "VITE_MAP_TILE_URL"],
   "futureFlags": {
-    // Lets --affected resolve the PR base ref from origin/ on GitHub
-    // Actions checkouts where the base branch has no local ref.
     "githubActionsRemoteBaseRefFallback": true
   },
   "tasks": {
@@ -10,22 +9,48 @@
       "cache": false,
       "persistent": true
     },
+    "@southneuhof/api#dev": {
+      "dependsOn": ["contract:build"],
+      "cache": false,
+      "persistent": true
+    },
+    "@southneuhof/framework-web#dev": {
+      "dependsOn": ["@southneuhof/api#contract:build"],
+      "cache": false,
+      "persistent": true
+    },
+    "@southneuhof/api#contract:build": {
+      "dependsOn": ["@southneuhof/sprindle#build"],
+      "outputs": [".sprindle/**", ".carta/**"]
+    },
+    "@southneuhof/framework-web#build": {
+      "dependsOn": ["^build", "@southneuhof/api#contract:build"],
+      "cache": false
+    },
+    "@southneuhof/framework-web#test": {
+      "dependsOn": ["build", "^build", "@southneuhof/api#contract:build"],
+      "cache": false
+    },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "dist-tooling/**", "dist-types/**", ".sprindle/**"]
+      "outputs": ["dist/**", ".sprindle/**"]
     },
     "test": {
       "dependsOn": ["build", "^build"],
-      "passThroughEnv": ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL"],
+      "passThroughEnv": ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "DATABASE_URL"],
       "outputs": []
     },
     "type-check": {
       "dependsOn": ["^type-check"],
-      "outputs": ["dist-tooling/**", "dist-types/**", ".sprindle/**"]
+      "outputs": ["dist/**", ".sprindle/**"]
+    },
+    "@southneuhof/api#type-check": {
+      "dependsOn": ["^type-check", "@southneuhof/sprindle#build"],
+      "outputs": [".sprindle/**"]
     },
     "@southneuhof/framework-web#type-check": {
       "cache": false,
-      "dependsOn": ["^type-check"]
+      "dependsOn": ["^type-check", "@southneuhof/api#contract:build"]
     },
     "lint": {
       "dependsOn": ["^lint"],

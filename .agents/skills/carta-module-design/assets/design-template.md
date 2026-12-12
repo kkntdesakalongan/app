@@ -3,47 +3,27 @@
 Design: Draft
 Implementation: Not started
 
-## 1. Purpose and scope
+## Purpose and scope
 
-<Problem and intended result.>
+<Problem, intended result, included scope, and exclusions.>
 
-Included:
+## Requirements
 
-- <Scope boundary>
-
-Excluded:
-
-- <Explicit exclusion>
-
-## 2. Functional requirements
-
-| # | Capability | Users and access | Expected result |
-|---|---|---|---|
-| 1 | <Supported action> | <Actor and access scope> | <Observable result> |
-
-## 3. Data and business rules
-
-### <Record or business concept>
-
-<What this record represents. Reference the schema owner for standard fields.>
-
-| Field | Meaning | Rules |
+| Capability | Actor and access | Observable result |
 |---|---|---|
-| <New or changed business field> | <Business meaning> | <Constraints, defaults, edit restrictions> |
+| <Action> | <Role and record scope> | <Result> |
 
-<Relationships and shared rules.>
+## Data and business rules
 
-## 4. User journeys and workflows
+<Records, relationships, constraints, defaults, edit restrictions, and owners.>
+<Reference standard schemas. Describe changed field meaning.>
 
-### <Journey name>
+## Workflows
 
-<Starting state and user goal.>
+<Start state, user goal, and main action sequence.>
 
-1. <Action and system response.>
-2. <Next action and result.>
-
-| Trigger or condition | Result | Next step |
+| Trigger | Result and effects | Next step |
 |---|---|---|
-| <Branch trigger> | <State change and effects> | <Path, earlier step, or end> |
+| <Condition> | <State, failure, or effects on other records> | <Path or end> |
 
-<Failure behavior and effects on other records or modules.>
+<Add unresolved material decisions beside the rules they affect.>

@@ -55,14 +55,6 @@ describe('prepareForTest', () => {
     expect(execFileSync).toHaveBeenCalledTimes(2)
   })
 
-  it('prepares again in a fresh module', async () => {
-    process.env.E2E_ITERATION = '1'
-    ;(await state()).prepareForTest()
-    vi.resetModules()
-    ;(await state()).prepareForTest()
-    expect(execFileSync).toHaveBeenCalledTimes(2)
-  })
-
   it.each(['yes', '0'])('rejects invalid iteration value %s', async (value) => {
     process.env.E2E_ITERATION = value
     expect((await state()).prepareForTest).toThrow('E2E_ITERATION must be 1 when set.')

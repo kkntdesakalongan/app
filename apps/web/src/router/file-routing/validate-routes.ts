@@ -59,6 +59,7 @@ export function validateNavigationRoutes(root: EditableTreeNode, navigation: rea
     const moduleName = module.name
     if (module.kind !== 'module' && module.kind !== 'standalone') throw new Error(`Navigation "${moduleName}" must declare kind "module" or "standalone".`)
     if (module.kind === 'standalone' && module.routes.length !== 1) throw new Error(`Standalone navigation "${module.name}" must have one page.`)
+    const prefix = module.kind === 'module' ? (module.pathPrefix ?? module.name) : module.name
 
     for (const entry of module.routes) {
       const target = 'to' in entry ? entry.to : 'action' in entry ? entry.action.to : undefined
@@ -66,9 +67,9 @@ export function validateNavigationRoutes(root: EditableTreeNode, navigation: rea
       const node = names.get(target.name)
       if (!node) throw new Error(`Unknown navigation route "${target.name}" in "${module.name}".`)
       const segments = node.fullPath.split('/').filter(Boolean)
-      const valid = module.kind === 'standalone' ? node.fullPath === `/${module.name}` : segments.length === 2 && segments[0] === module.name && !segments[1].includes(':')
+      const valid = module.kind === 'standalone' ? node.fullPath === `/${prefix}` : segments.length === 2 && segments[0] === prefix && !segments[1].includes(':')
       if (!valid) {
-        const expected = module.kind === 'standalone' ? `/${module.name}` : `/${module.name}/<submodule>`
+        const expected = module.kind === 'standalone' ? `/${prefix}` : `/${prefix}/<submodule>`
         throw new Error(`Invalid module entry: ${source(node)}. Actual URL: ${node.fullPath}. Expected structure: ${expected}`)
       }
     }

@@ -1,9 +1,15 @@
-import { defineRoute, HttpError, notFound } from '@southneuhof/sprindle'
+import { errorEnvelopeSchema, forScope, HttpError, notFound } from '@southneuhof/sprindle'
 import { and, eq } from 'drizzle-orm'
+import { z } from 'zod/v4'
+import { invalidateIdentityCache } from '../../../../../../authorization/identity-cache'
 import { getDb } from '../../../../../../db'
 import { requireOrgIdentity, requirePermission } from '../../../../../../identity'
 import { permissions } from '../../../../permissions/permissions.table'
+import { rolePermissionSchema } from '../../../schema'
 import { rolePermissions, roles } from '../../../roles.table'
+import type { Scope, RouteArgs } from './$types'
+
+const { defineRoute } = forScope<Scope>()
 
 function now() {
   return new Date().toISOString()
@@ -49,12 +55,20 @@ async function setRolePermission(actorUserId: string, roleId: string, permission
       await tx.insert(rolePermissions).values({ roleId, permissionId, active, createdByUserId: actorUserId, updatedByUserId: actorUserId })
     }
   })
+  invalidateIdentityCache()
   return rolePermissionState(roleId, permissionId)
 }
 
-const change = (active: boolean) => async (args: Parameters<Parameters<typeof defineRoute>[0]['action']>[0]) => ({
+const change = (active: boolean) => async (args: RouteArgs) => ({
   data: await setRolePermission((await requireOrgIdentity(args)).userId, args.params.roleId, args.params.permissionId, active),
 })
 
-export const PUT = defineRoute({ authorize: requirePermission('create-role-permissions'), action: change(true) })
-export const DELETE = defineRoute({ authorize: requirePermission('delete-role-permissions'), action: change(false) })
+const response = z.object({ data: rolePermissionSchema })
+
+export const PUT = defineRoute({
+  ...requirePermission('create-role-permissions'),
+  response,
+  errors: { 422: errorEnvelopeSchema.extend({ error: z.literal('permission_inactive') }) },
+  action: change(true),
+})
+export const DELETE = defineRoute({ ...requirePermission('delete-role-permissions'), response, action: change(false) })

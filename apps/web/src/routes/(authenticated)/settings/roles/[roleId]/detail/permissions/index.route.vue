@@ -1,18 +1,19 @@
-<route>{ "meta": { "permission": "list-role-permissions" } }</route>
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
-import { ListView } from '@southneuhof/loom'
-import Switch from '@southneuhof/loom/components/inputs/Switch.vue'
-import { errorMessage } from '@/framework/adapters/data/normalize'
-import type { RolePermission } from './role-permissions.schema'
-import { rolePermissions } from './role-permissions.resource'
+import { ListView, useResource } from '@southneuhof/loom'
+import { Switch } from '@southneuhof/loom-m3-vue'
+import { listRolePermissions } from '@/framework/routeAccess'
+import { errorMessage } from '@/utils/error-message'
+import { rolePermissions as resource, type RolePermission } from './role-permissions.resource'
+
+definePage({ meta: { permission: listRolePermissions } })
 
 const route = useRoute('settings-roles-detail-permissions')
 const roleId = computed(() => String(route.params.roleId))
+const { commands } = useResource(resource)
 const pending = ref(new Map<string, boolean>())
-const list = computed(() => rolePermissions.list({ searchParameters: { role_id: roleId.value } }))
 
 function rowKey(id: string) {
   return `${roleId.value}:${id}`
@@ -23,12 +24,12 @@ function assigned(row: RolePermission) {
 }
 
 function canToggle(row: RolePermission) {
-  return rolePermissions.actions.set.withContext({ record: row }).can(roleId.value, row.id, !row.assigned)
+  return commands.set.withContext({ record: row }).can(roleId.value, row.id, !row.assigned)
 }
 
 async function toggle(row: RolePermission) {
   const key = rowKey(row.id)
-  const command = rolePermissions.actions.set.withContext({ record: row })
+  const command = commands.set.withContext({ record: row })
   if (!command.can(roleId.value, row.id, !row.assigned) || pending.value.has(key)) return
   const next = !row.assigned
   pending.value.set(key, next)
@@ -43,7 +44,7 @@ async function toggle(row: RolePermission) {
 </script>
 
 <template>
-  <ListView v-bind="list" title="Izin" :export="false">
+  <ListView :resource="resource" :scope="{ roleId }" title="Permissions" :export="false">
     <template #cell:assigned="{ record }">
       <Switch
         :model-value="assigned(record)"

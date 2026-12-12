@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 const { uploadFile } = vi.hoisted(() => ({ uploadFile: vi.fn() }))
-vi.mock('./storage', () => ({ uploadFile }))
+vi.mock('./storage', async (importOriginal) => ({ ...(await importOriginal<typeof import('./storage')>()), uploadFile }))
 
 const { assetAdapter } = await import('./assets')
 

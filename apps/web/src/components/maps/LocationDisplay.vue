@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { Coordinate } from '@southneuhof/loom'
-import OpenStreetMap from '@southneuhof/loom/components/utils/OpenStreetMap.vue'
+import { LocationInput } from '@southneuhof/loom/inputs/location'
+import { locationOperations } from '@/framework/adapters/location'
 
 defineProps<{ value?: Coordinate | null }>()
 </script>
 
 <template>
-  <OpenStreetMap v-if="value" :center="value" :location="value" disabled />
+  <LocationInput v-if="value" :model-value="value" map-provider="openstreetmap" :operations="locationOperations" disabled />
   <span v-else>-</span>
 </template>

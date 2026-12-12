@@ -1,30 +1,10 @@
 <script setup lang="ts">
-import type { PropType } from 'vue'
-import { useColorPreference } from '@/stores/colorpreference'
-import wordmarkWhite from '../assets/wordmark-white.svg'
-import wordmarkColor from '../assets/wordmark-color.svg'
-
-const props = defineProps({
-  color: {
-    type: String as PropType<'white' | 'color'>,
-    required: false,
-    default: 'color',
-  },
-  strict: {
-    type: Boolean,
-    required: false,
-    default: false,
-  },
-})
-
-const iconMap: any = {
-  white: wordmarkWhite,
-  color: wordmarkColor,
-}
+import Logo from './Logo.vue'
 </script>
 
 <template>
-  <div>
-    <img :src="iconMap[props.strict ? props.color : useColorPreference().value === 'dark' ? 'white' : props.color]" class="h-fit w-fit max-w-full" />
-  </div>
+  <span class="inline-flex items-center gap-[0.29em] font-semibold tracking-[-0.04em]">
+    <Logo class="size-[0.96em] shrink-0" />
+    Kalongan
+  </span>
 </template>

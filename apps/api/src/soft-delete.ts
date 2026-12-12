@@ -1,9 +1,7 @@
 import { and, eq, getTableColumns, isNull } from 'drizzle-orm'
-import type { AnyColumn } from 'drizzle-orm'
+import type { AnyColumn, SQL } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { notFound } from '@southneuhof/sprindle'
-import type { FileRequestArgs, FileValidationIssue, RouteParameters } from '@southneuhof/sprindle'
-import { deleteRoute } from '@southneuhof/sprindle/routes'
+import { deleteRoute, notFound, type Pipeline } from '@southneuhof/sprindle'
 import { getDb } from './db'
 import { requireOrgIdentity } from './identity'
 
@@ -30,15 +28,9 @@ export function softDeleteValues(columns: Record<string, PgColumn>, userId: stri
   return values
 }
 
-/**
- * Soft delete as a canonical delete route. Flags `deleted=true` on the parent
- * row (0 matched rows -> 404), then applies the identical flag update to every
- * cascade child inside the same transaction; a child with zero rows is fine.
- * Writes go through `getDb()` because the source's delete hard-deletes.
- */
 export function softDeleteRoute(options: {
   table: SoftDeleteTable
-  authorize: Array<(args: FileRequestArgs<RouteParameters, object>) => void | Response | FileValidationIssue | Promise<void | Response | FileValidationIssue>>
+  authorize: NonNullable<Pipeline['authorize']>
   reason?: string
   cascade?: Array<{ table: SoftDeleteTable; fkColumn: AnyColumn }>
 }) {
@@ -52,7 +44,7 @@ export function softDeleteRoute(options: {
         const parent = await tx
           .update(options.table)
           .set(softDeleteValues(columns, identity.userId, options.reason))
-          .where(and(eq(columns.id, id), isNull(columns.deletedAt)))
+          .where(and(eq(columns.id, id), isNull(columns.deletedAt), ...args.state.where as SQL[]))
           .returning({ id: columns.id })
         if (!parent[0]) throw notFound()
         for (const child of options.cascade ?? []) {

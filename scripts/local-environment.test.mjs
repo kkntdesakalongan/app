@@ -1,11 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, afterEach } from 'node:test'
 import {
-  checkE2eTarget,
   checkTestTarget,
   formatResults,
   parseNeeds,
@@ -67,15 +68,20 @@ test('unknown and duplicate --needs values fail', () => {
   assert.throws(() => parseNeeds(['--bogus']), /Unknown argument/)
 })
 
-test('test and E2E identity cannot equal the development identity', () => {
+test('test and E2E identity cannot equal the development identity', async () => {
   const root = fixtureRoot()
   setupLocal({ root, createSecret: () => 'x'.repeat(64) })
   writeFileSync(join(root, 'apps/api/.env.test'), 'DATABASE_URL=postgresql://postgres:postgres@localhost:5432/carta\nCARTA_DATABASE_PURPOSE=test\nCARTA_TEST_DATABASE_NAME=carta\n')
   assert.throws(() => checkTestTarget({ apiRoot: join(root, 'apps/api'), env: {} }), /distinct/)
-  writeFileSync(join(root, 'apps/api/.env.e2e'), 'DATABASE_URL=postgresql://postgres:postgres@localhost:5432/carta\nCARTA_DATABASE_PURPOSE=e2e\nCARTA_E2E_DATABASE_NAME=carta\nS3_BUCKET=carta-e2e\n')
-  const e2e = checkE2eTarget({ apiRoot: join(root, 'apps/api'), env: {} })
-  assert.equal(e2e.target.database, 'carta')
-  assert.equal(e2e.bucket, 'carta-e2e')
+  writeFileSync(join(root, 'apps/api/.env.e2e'), 'DATABASE_URL=postgresql://e2e@127.0.0.1/carta\nCARTA_DATABASE_PURPOSE=e2e\nCARTA_E2E_DATABASE_NAME=carta\nS3_BUCKET=carta-e2e\n')
+  const result = await preflight(['browser'], { root, env: {} })
+  assert.deepEqual(result.results, [{
+    status: 'FAIL',
+    purpose: 'browser',
+    check: 'e2e target',
+    correction: 'The E2E target must be distinct from the development database in .env.',
+  }])
+  assert.deepEqual(result.opened, [])
 })
 
 test('missing, unreachable and mismatched targets give safe corrections without secrets', async () => {
@@ -175,4 +181,33 @@ test('every injected client is closed', async () => {
   })
   for (const kind of opened) assert.ok(closed.includes(kind), `unclosed probe: ${kind}`)
   assert.ok(opened.length > 0)
+})
+
+test('storage preflight sends a signed HEAD to the E2E bucket and fails on refusal', async (t) => {
+  const root = fixtureRoot()
+  setupLocal({ root })
+  let status = 200
+  const requests = []
+  const server = createServer((request, response) => {
+    requests.push([request.method, request.url, request.headers.authorization])
+    response.writeHead(status).end()
+  }).listen(0, '127.0.0.1')
+  t.after(() => new Promise((done) => server.close(done)))
+  await once(server, 'listening')
+  const envPath = join(root, 'apps/api/.env')
+  const endpoint = `http://127.0.0.1:${server.address().port}/storage`
+  writeFileSync(envPath, readFileSync(envPath, 'utf8') + `S3_ENDPOINT=${endpoint}\nS3_BUCKET=carta-dev\nS3_ACCESS_KEY=fixture-key\nS3_SECRET_KEY=fixture-secret\n`)
+
+  const accepted = await preflight(['storage'], { root, env: {} })
+  assert.equal(formatResults(accepted).failed, 0)
+  assert.equal(requests.length, 1)
+  const [[method, path, authorization]] = requests
+  assert.equal(method, 'HEAD')
+  assert.equal(path, '/storage/carta-e2e')
+  assert.match(authorization, /^AWS4-HMAC-SHA256 Credential=fixture-key\/\d{8}\/us-east-1\/s3\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[a-f0-9]{64}$/)
+
+  status = 403
+  const denied = await preflight(['storage'], { root, env: {} })
+  assert.equal(formatResults(denied).failed, 1)
+  assert.equal(denied.results.at(-1).check, 'e2e bucket carta-e2e')
 })

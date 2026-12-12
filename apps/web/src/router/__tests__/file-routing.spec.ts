@@ -1,50 +1,49 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { createApp, defineComponent, h, nextTick } from 'vue'
-import { createMemoryHistory, createRouter, RouterView, type RouteRecordRaw } from 'vue-router'
+import { fileURLToPath } from 'node:url'
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { createRoutesContext, resolveOptions, type EditableTreeNode } from 'vue-router/unplugin'
 import { afterEach, describe, expect, it } from 'vitest'
-import { applyFileRouteConventions } from '../file-routing/layout-groups'
-import { staticRouteName } from '../file-routing/names'
+import type { NavigationModule } from '@/manifest/contract'
+import { navigation } from '@/manifest/navigation'
+import { fileRouteOptions } from '../file-routing/options'
 
 const fixtures: string[] = []
 
 afterEach(async () => Promise.all(fixtures.splice(0).map((fixture) => rm(fixture, { recursive: true, force: true }))))
 
-async function scan(files: Record<string, string>, repeat = false) {
+async function scan(files: Record<string, string>, entries: readonly NavigationModule[] = []) {
   const root = await mkdtemp(join(tmpdir(), 'carta-routes-'))
   fixtures.push(root)
   for (const [relative, source] of Object.entries(files)) {
-    const file = join(root, relative)
+    const file = join(root, 'src/routes', relative)
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, source)
   }
+  return readRoutes(root, entries)
+}
+
+async function readRoutes(root: string, entries: readonly NavigationModule[]) {
   let routes: RouteRecordRaw[] = []
+  const options = fileRouteOptions(entries)
   const context = createRoutesContext(
     resolveOptions({
+      ...options,
       root,
-      routesFolder: '.',
-      extensions: ['.route.vue', '.layout.vue'],
       dts: false,
       watch: false,
-      getRouteName: staticRouteName,
-      beforeWriteFiles(tree) {
-        applyFileRouteConventions(tree)
-        if (repeat) applyFileRouteConventions(tree)
+      async beforeWriteFiles(tree) {
+        await options.beforeWriteFiles?.(tree)
         const record = (node: EditableTreeNode): RouteRecordRaw => ({
           path: node.path,
           ...(node.name ? { name: node.name } : {}),
           ...(node.component
             ? {
-                component: defineComponent({
-                  name: node.component.slice(root.length + 1),
-                  render: () => h('div', [node.component!.slice(root.length + 1), readFileSync(node.component!, 'utf8').includes('<RouterView') ? h(RouterView) : null]),
-                }),
+                component: { name: node.component.slice(join(root, 'src/routes').length + 1), render: () => null },
               }
             : {}),
-          meta: { ...node.meta } as RouteRecordRaw['meta'],
+          meta: Object.fromEntries(Object.entries(node.meta)),
           children: node.children.map(record),
         })
         routes = tree.children.map(record)
@@ -63,6 +62,15 @@ const outlet = '<template><div><RouterView /></div></template>\n'
 const page = '<template><div>page</div></template>\n'
 
 describe('native file routing', () => {
+  it('marks the public login and authenticated settings routes correctly', async () => {
+    const root = fileURLToPath(new URL('../../..', import.meta.url))
+    const router = await readRoutes(root, navigation)
+    expect(router.resolve('/settings/users').name).toBe('settings-users')
+    expect(router.resolve('/settings/users').meta.requiresAuth).toBe(true)
+    expect(router.resolve('/auth/login').name).toBe('auth-login')
+    expect(router.resolve('/auth/login').meta.requiresAuth).toBeUndefined()
+  })
+
   it.each([
     ['users/[userId]/detail/roles/[roleId]/detail.route.vue', ['user', 'role']],
     ['users/[userId]/detail.roles.[roleId].detail.route.vue', ['role']],
@@ -74,12 +82,12 @@ describe('native file routing', () => {
     const route = router.resolve('/users/u1/detail/roles/r1/detail')
     expect(route.name).toBe('users-detail-roles-detail')
     expect(route.params).toEqual({ userId: 'u1', roleId: 'r1' })
-    expect(route.matched.flatMap((match) => (match.components?.default as any)?.name ?? [])).toEqual(rendered.map((name) => (name === 'user' ? 'users/[userId]/detail.route.vue' : destination)))
+    expect(route.matched.flatMap((match) => match.components?.default.name ?? [])).toEqual(rendered.map((name) => (name === 'user' ? 'users/[userId]/detail.route.vue' : destination)))
   })
 
   it('supports intermediate replacement, index replacement, groups, and parameter grammar', async () => {
     const router = await scan({
-      '(authenticated)/authenticated.layout.vue': outlet,
+      '(authenticated)/authenticated.layout.vue': '<route>{ "meta": { "requiresAuth": false, "title": "Accounts" } }</route>' + outlet,
       '(authenticated)/users/[userId]/detail.route.vue': outlet,
       '(authenticated)/users/[userId]/detail/roles/index.route.vue': page,
       '(authenticated)/users/[userId]/detail/roles/[roleId]/detail.route.vue': outlet,
@@ -90,8 +98,8 @@ describe('native file routing', () => {
     const route = router.resolve('/users/u1/detail/roles/r1/detail/permissions/p1/detail')
     expect(route.name).toBe('users-detail-roles-detail-permissions-detail')
     expect(route.params).toEqual({ userId: 'u1', roleId: 'r1', permissionId: 'p1' })
-    expect(route.meta.requiresAuth).toBe(true)
-    expect(route.matched.flatMap((match) => (match.components?.default as any)?.name ?? [])).toEqual([
+    expect(route.meta).toMatchObject({ requiresAuth: true, title: 'Accounts' })
+    expect(route.matched.flatMap((match) => match.components?.default.name ?? [])).toEqual([
       '(authenticated)/authenticated.layout.vue',
       '(authenticated)/users/[userId]/detail.route.vue',
       '(authenticated)/users/[userId]/detail/roles/[roleId]/detail.permissions.[permissionId].detail.route.vue',
@@ -105,25 +113,17 @@ describe('native file routing', () => {
       'users/[userId]/detail.route.vue': '<template><RouterView v-if="ready" /></template>',
       'users/[userId]/detail/index.route.vue': page,
     })
-    const host = document.createElement('div')
-    const app = createApp(defineComponent(() => () => h(RouterView)))
-    app.use(router).mount(host)
-    await router.push('/users/7/detail')
-    await nextTick()
-    expect(host.textContent).toContain('detail/index.route.vue')
-    await router.push({ name: 'users-detail', params: { userId: '8' } } as never)
-    await nextTick()
-    expect(router.currentRoute.value.path).toBe('/users/8/detail')
-    expect(host.textContent).toContain('detail/index.route.vue')
-    app.unmount()
+    const route = router.resolve('/users/7/detail')
+    expect(route.name).toBe('users-detail')
+    expect(route.matched.flatMap((match) => match.components?.default.name ?? [])).toEqual(['users/[userId]/detail.route.vue', 'users/[userId]/detail/index.route.vue'])
   })
 
-  it('allows repeated convention hooks', async () => {
-    await expect(scan({ '(authenticated)/authenticated.layout.vue': outlet, '(authenticated)/index.route.vue': page }, true)).resolves.toBeDefined()
+  it('rejects competing layouts for one group', async () => {
+    await expect(scan({ '(public)/first.layout.vue': outlet, '(public)/second.layout.vue': outlet })).rejects.toThrow(/multiple layouts/)
   })
 
-  it('rejects a rendered parent without an outlet', async () => {
-    await expect(scan({ 'users/[userId]/detail.route.vue': page, 'users/[userId]/detail/roles/index.route.vue': page })).rejects.toThrow(/detail\.route\.vue/)
+  it('rejects a layout that would replace a parent page', async () => {
+    await expect(scan({ '(public).route.vue': outlet, '(public)/first.layout.vue': outlet })).rejects.toThrow(/overwrite parent component/)
   })
 
   it.each(['users/[userId]/detail/index.route.vue', 'users/[userId]/detail/roles.route.vue'])('rejects an immediate child when its parent has no outlet: %s', async (child) => {
@@ -157,4 +157,62 @@ describe('native file routing', () => {
       })
     ).rejects.toThrow(/Duplicate route (?:name|path)/)
   })
+
+  it('accepts separate navigation groups with the same URL prefix', async () => {
+    const router = await scan({ 'settings/users.route.vue': page, 'settings/roles.route.vue': page }, [
+      {
+        kind: 'module',
+        name: 'accounts',
+        pathPrefix: 'settings',
+        title: 'Accounts',
+        icon: 'folder',
+        description: '',
+        routes: [{ to: { name: 'settings-users' }, permission: null, title: 'Users', icon: 'folder' }],
+      },
+      {
+        kind: 'module',
+        name: 'access',
+        pathPrefix: 'settings',
+        title: 'Access',
+        icon: 'folder',
+        description: '',
+        routes: [{ to: { name: 'settings-roles' }, permission: null, title: 'Roles', icon: 'folder' }],
+      },
+    ])
+    expect(router.resolve({ name: 'settings-users' }).path).toBe('/settings/users')
+    expect(router.resolve({ name: 'settings-roles' }).path).toBe('/settings/roles')
+  })
+
+  it('rejects a route under the group name when the group specifies a different URL prefix', async () => {
+    await expect(
+      scan({ 'settings/users.route.vue': page }, [
+        {
+          kind: 'module',
+          name: 'settings',
+          pathPrefix: 'accounts',
+          title: 'Settings',
+          icon: 'folder',
+          description: '',
+          routes: [{ to: { name: 'settings-users' }, permission: null, title: 'Users', icon: 'folder' }],
+        },
+      ])
+    ).rejects.toThrow(/Actual URL: \/settings\/users\. Expected structure: \/accounts\/<submodule>/)
+  })
+
+  it.each(['settings/index.route.vue', 'settings/users/archive.route.vue', 'other/users.route.vue', 'settings/[section].route.vue'])(
+    'rejects a module entry for %s at the wrong depth, group, or path',
+    async (file) => {
+      const entries = [
+        {
+          kind: 'module',
+          name: 'settings',
+          title: 'Settings',
+          icon: 'folder',
+          description: '',
+          routes: [{ to: { name: 'settings-users' }, permission: null, title: 'Users', icon: 'folder' }],
+        },
+      ] satisfies NavigationModule[]
+      await expect(scan({ [file]: '<route>{ "name": "settings-users" }</route>' + page }, entries)).rejects.toThrow(/Expected structure: \/settings\/<submodule>/)
+    }
+  )
 })

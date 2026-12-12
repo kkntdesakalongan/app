@@ -1,7 +1,7 @@
 import { GridLayer, latLngBounds, type Coords, type DoneCallback, type GridLayerOptions, type TileEvent } from 'leaflet'
 import { TileType, type PMTiles } from 'pmtiles'
 import type { FeatureCollection } from 'geojson'
-import { gisTileMetadataSchema } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+import { gisTileMetadataSchema } from '@kalongan/gis'
 
 export async function readGisTileArchive(source: PMTiles, code: string) {
   const [header, payload] = await Promise.all([source.getHeader(), source.getMetadata()])

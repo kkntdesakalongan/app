@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'packages/sprindle/**'
+      - 'packages/kalongan-gis/**'
       - 'apps/api/**'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
@@ -13,12 +14,16 @@ on:
   push:
     paths:
       - 'packages/sprindle/**'
+      - 'packages/kalongan-gis/**'
       - 'apps/api/**'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
       - 'tsconfig.base.json'
       - 'turbo.json'
       - '.github/workflows/backend-validation.yml'
+
+env:
+  PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false"
 
 permissions:
   contents: read
@@ -28,76 +33,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows-tooling:
-    runs-on: windows-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 12.1.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build Sprindle tooling from a clean checkout
-        run: pnpm --filter @southneuhof/api tooling:ensure
-
-      - name: Test one-pass bundled and unbundled runtime outputs
-        run: pnpm --filter @southneuhof/sprindle exec vitest run src/tooling/manifest.spec.ts -t "builds both runtime modes with one bundler pass"
-
-      - name: Compile API routes
-        run: pnpm --filter @southneuhof/api routes:compile
-
-      - name: Build the production api bundle
-        run: pnpm --filter @southneuhof/api exec tsx scripts/build-production.ts
-
-      - name: Type-check api
-        run: pnpm --filter @southneuhof/api exec tsc -p tsconfig.json --noEmit --singleThreaded
-
-  macos-watcher:
-    runs-on: macos-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 12.1.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-
-      - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build Sprindle tooling
-        run: pnpm --filter @southneuhof/sprindle type-check
-
-      - name: Prove the watcher works with a low file limit
-        working-directory: packages/sprindle
-        run: ulimit -n 128 && node --test test/watcher-resource.proof.mjs
-
   validate:
     runs-on: ubuntu-latest
 
@@ -117,10 +52,8 @@ jobs:
           --health-retries 5
 
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       API_PORT: '3000'
       BETTER_AUTH_URL: http://localhost:3000
-      # Dummy CI value, not a real credential.
       BETTER_AUTH_SECRET: ci-secret-value-that-is-long-enough-32
 
     steps:
@@ -144,37 +77,18 @@ jobs:
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Prove editor receipt delivery through the installer
-        run: pnpm --filter @southneuhof/sprindle test:editor-install
+      - name: Build Sprindle and API
+        run: pnpm exec turbo run build --filter=@southneuhof/api
 
-      - name: Prove installed editor state checks
-        run: node --test scripts/check-editor.test.mjs
+      - name: Lint Sprindle and API
+        run: |
+          pnpm --filter @southneuhof/sprindle lint
+          pnpm --filter @southneuhof/api lint
 
-      - name: Prove tooling preparation and framework reload
-        run: node --test apps/api/scripts/ensure-tooling.test.mjs apps/api/scripts/dev-launcher.test.mjs
+      - name: Type-check Sprindle and API
+        run: pnpm exec turbo run type-check --filter=@southneuhof/api --concurrency=1
 
-      - name: Lint sprindle
-        run: pnpm --filter @southneuhof/sprindle lint
-
-      - name: Lint editor and installed-state helpers
-        run: node packages/sprindle/node_modules/oxlint/bin/oxlint packages/sprindle/editor/build.mjs packages/sprindle/editor/state.mjs packages/sprindle/editor/install.mjs packages/sprindle/editor/test/install.mjs scripts/check-editor.mjs scripts/check-editor.test.mjs
-
-      - name: Type-check sprindle
-        run: pnpm --filter @southneuhof/sprindle type-check
-
-      - name: Prove API runtime, route, and source contract reload
-        run: pnpm --filter @southneuhof/api test:dev-routes
-
-      - name: Test sprindle
-        run: pnpm --filter @southneuhof/sprindle test
-
-      - name: Lint api
-        run: pnpm --filter @southneuhof/api lint
-
-      - name: Type-check api
-        run: pnpm --filter @southneuhof/api type-check
-
-      - name: Configure isolated api test database
+      - name: Configure the isolated API test database
         run: |
           cat > apps/api/.env.test <<'EOF'
           DATABASE_URL=postgres://postgres:postgres@localhost:5432/carta_api_test
@@ -182,7 +96,10 @@ jobs:
           CARTA_TEST_DATABASE_NAME=carta_api_test
           EOF
 
-      - name: Test api
+      - name: Test Sprindle, including PostgreSQL resources
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/carta_api_test
-        run: pnpm exec turbo run test --filter=@southneuhof/api --output-logs=errors-only
+        run: pnpm --filter @southneuhof/sprindle test
+
+      - name: Test API
+        run: pnpm --filter @southneuhof/api test

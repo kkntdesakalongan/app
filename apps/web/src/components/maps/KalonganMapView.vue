@@ -2,8 +2,8 @@
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useSessionStorage } from '@vueuse/core'
 import { useLink } from 'vue-router'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import { Button } from '@southneuhof/loom-m3-vue'
+import { Icon } from '@southneuhof/loom'
 import LocationMap from '@/components/maps/LocationMap.vue'
 import MapWelcome from '@/components/maps/MapWelcome.vue'
 import { identityStatus, loadIdentity } from '@/framework/identity'
@@ -25,33 +25,25 @@ const { href: accessHref, navigate: navigateToAccess } = useLink({ to: computed(
 onMounted(() => {
   if (!dashboard) void loadIdentity().catch(() => undefined)
 })
-
-function focusMapHeading() {
-  mapHeading.value?.focus({ preventScroll: true })
-}
 </script>
 
 <template>
-  <LocationMap public-map>
+  <LocationMap>
     <h1 ref="mapHeading" tabindex="-1" class="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
       <img :src="logo" alt="Kalongan WebGIS" class="map-header-logo size-12 object-contain brightness-0 dark:invert" width="48" height="48" />
     </h1>
     <template #actions>
       <Button v-if="!dashboard" variant="text" :href="accessHref" class="map-access" @click="navigateToAccess">
-        <template #icon
-          ><span aria-hidden="true"><Icon :name="accessAction.icon" /></span
-        ></template>
+        <template #leading><Icon :name="accessAction.icon" /></template>
         {{ accessAction.label }}
       </Button>
       <Button variant="filled" :href="dashboard ? '/create-report?from=dashboard' : '/create-report'" class="map-report">
-        <template #icon
-          ><span aria-hidden="true"><Icon name="alarm-warning" /></span
-        ></template>
+        <template #leading><Icon name="alarm-warning" /></template>
         Buat Laporan
       </Button>
     </template>
   </LocationMap>
-  <MapWelcome v-if="!dashboard" v-model:open="welcomeOpen" @closed="focusMapHeading" />
+  <MapWelcome v-if="!dashboard" v-model:open="welcomeOpen" @closed="mapHeading?.focus({ preventScroll: true })" />
 </template>
 
 <style scoped>

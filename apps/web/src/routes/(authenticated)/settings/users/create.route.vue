@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FormView } from '@southneuhof/loom'
-import { users } from './users.resource'
+import { users as resource } from './users.resource'
 </script>
 
-<template><FormView v-bind="users.create()" title="Create User" /></template>
+<template><FormView :resource="resource" mode="create" title="Create User" /></template>

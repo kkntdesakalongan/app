@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { z } from 'zod/v4'
-import { apiUrl } from '@/framework/rpc'
+import { apiUrl } from '@/framework/api'
 import type { EwsFilters } from './ewsFilters'
 
 const stationSchema = z.object({

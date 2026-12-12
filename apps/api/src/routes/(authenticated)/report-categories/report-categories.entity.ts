@@ -1,6 +1,12 @@
-import { createEntity } from '@southneuhof/sprindle/entity'
-import { defineDomainPart } from '@southneuhof/sprindle/model'
+import { defineEntity } from '@southneuhof/sprindle/entity'
 import { reportCategories } from './report-categories.table'
 import { reportCategoriesCreateSchema, reportCategoriesUpdateSchema, reportCategoriesSelectSchema } from './schema'
-export const entity = createEntity({ table: reportCategories, schemas: { create: reportCategoriesCreateSchema, update: reportCategoriesUpdateSchema, select: reportCategoriesSelectSchema } })
-export const domain = defineDomainPart({ tables: { reportCategories }, entities: [entity] })
+
+export const entity = defineEntity('report-categories', {
+  table: reportCategories,
+  schemas: {
+    create: reportCategoriesCreateSchema,
+    update: reportCategoriesUpdateSchema,
+    select: reportCategoriesSelectSchema,
+  },
+})

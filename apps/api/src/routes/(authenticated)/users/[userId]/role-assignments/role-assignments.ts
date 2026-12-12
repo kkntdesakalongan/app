@@ -1,6 +1,12 @@
 import { and, eq } from 'drizzle-orm'
+import { z } from 'zod/v4'
+import { roleSelectSchema } from '../../../roles/schema'
 import { getDb } from '../../../../../db'
 import { roleAssignments, roles } from '../../../roles/roles.table'
+
+const roleAssignmentSchema = roleSelectSchema.pick({ id: true, roleCode: true, name: true, description: true, active: true })
+  .extend({ assigned: z.boolean() })
+export const roleAssignmentsResponse = z.object({ data: z.array(roleAssignmentSchema) })
 
 export async function listRoleAssignments(userId: string) {
   const db = getDb()

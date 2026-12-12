@@ -4,4 +4,4 @@ import { useRoute } from 'vue-router'
 import { resource } from '../report-categories.resource'
 const route = useRoute('master-report-categories-edit')
 </script>
-<template><FormView v-bind="resource.update({ id: String(route.params.id) })" title="Ubah Kategori Laporan" /></template>
+<template><FormView :resource="resource" mode="edit" :id="route.params.id" title="Ubah Kategori Laporan" /></template>

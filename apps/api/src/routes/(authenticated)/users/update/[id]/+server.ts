@@ -1,25 +1,27 @@
 import { update } from '@southneuhof/sprindle'
-import { eq } from 'drizzle-orm'
+import { and, eq, type SQL } from 'drizzle-orm'
+import { invalidateIdentityCache } from '../../../../../authorization/identity-cache'
 import { getDb } from '../../../../../db'
 import { requirePermission } from '../../../../../identity'
-import { sessions } from '../../../../auth/auth.entity'
-import { userSelectSchema, userUpdateSchema } from '../../schema'
+import { sessions } from '../../../../auth/auth.table'
 import { users } from '../../users.table'
+import type { Scope } from './$types'
 
-export const PATCH = update({
-  authorize: requirePermission('update-users'),
+export const PATCH = update<Scope>({
+  ...requirePermission('update-users'),
   run: async ({ state }) => {
-    const id = state.id
-    const found = (await getDb().select().from(users).where(eq(users.id, id)).limit(1))[0]
-    if (!found) return undefined
-    const input = userUpdateSchema.parse(state.input)
+    const { id, input, values } = state
+    const where = and(eq(users.id, id), ...state.where as SQL[])
     const updated = await getDb().transaction(async (tx) => {
-      const saved = await tx.update(users).set({ ...input, ...(state.values ?? {}) }).where(eq(users.id, id)).returning()
-      if (found.statusCode === 'active' && input.statusCode && input.statusCode !== 'active') {
+      const [found] = await tx.select({ statusCode: users.statusCode }).from(users).where(where).limit(1).for('update')
+      if (!found) return undefined
+      const [saved] = await tx.update(users).set({ ...input, ...values }).where(where).returning()
+      if (saved && found.statusCode === 'active' && saved.statusCode !== 'active') {
         await tx.delete(sessions).where(eq(sessions.userId, id))
       }
-      return saved[0]
+      return saved
     })
-    return updated ? userSelectSchema.parse(updated) : undefined
+    invalidateIdentityCache(id)
+    return updated
   },
 })

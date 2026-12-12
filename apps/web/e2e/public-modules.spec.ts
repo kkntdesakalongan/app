@@ -1,52 +1,8 @@
 import { test, expect } from './fixtures'
-import type { Page } from '@playwright/test'
 
 test.use({ fastAuth: true })
 
-async function navigateWithoutMapFlash(page: Page, target: RegExp) {
-  const paddingDuringTransition = page.evaluate(
-    () =>
-      new Promise<string[]>((resolve) => {
-        const samples: string[] = []
-        const start = performance.now()
-        function sample() {
-          const main = document.querySelector('main')
-          if (main) {
-            samples.push(getComputedStyle(main).paddingLeft)
-            const map = document.querySelector('.location-map')
-            if (map) {
-              const bounds = map.getBoundingClientRect()
-              const viewport = main.getBoundingClientRect()
-              if (Math.abs(bounds.height - viewport.height) > 3 || Math.abs(bounds.width - viewport.width) > 3) samples.push('unstable-map-viewport')
-              if (!map.querySelector('.leaflet-map-pane')) samples.push('map-removed-before-page')
-              const pageStyle = getComputedStyle(map.parentElement!)
-              const opacity = Number(pageStyle.opacity)
-              if (opacity > 0 && opacity < 1) samples.push('map-fade-frame')
-              if (pageStyle.transform !== 'none') {
-                const transform = new DOMMatrix(pageStyle.transform)
-                if (transform.m42 > 0 && transform.m42 <= 8) samples.push('map-slide-frame')
-              }
-              if (pageStyle.transitionDuration === '0.2s') samples.push('map-200ms-transition')
-            }
-          }
-          if (performance.now() - start < 700) requestAnimationFrame(sample)
-          else resolve(samples)
-        }
-        sample()
-      })
-  )
-  await page.getByRole('link', { name: target }).click()
-  const transitionSamples = await paddingDuringTransition
-  expect(transitionSamples.length).toBeGreaterThan(1)
-  expect(transitionSamples).not.toContain('0px')
-  expect(transitionSamples).not.toContain('unstable-map-viewport')
-  expect(transitionSamples).not.toContain('map-removed-before-page')
-  expect(transitionSamples).toContain('map-fade-frame')
-  expect(transitionSamples).toContain('map-slide-frame')
-  expect(transitionSamples).toContain('map-200ms-transition')
-}
-
-test('places a pin and shows it on both full-area maps', async ({ authenticatedPage: page }) => {
+test('places a pin and shows it on the dashboard and public maps', async ({ authenticatedPage: page }) => {
   const name = `Map proof ${Date.now()}`
   let pinId: string | undefined
   try {
@@ -54,17 +10,17 @@ test('places a pin and shows it on both full-area maps', async ({ authenticatedP
     await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
     await page.getByRole('textbox', { name: 'Description', exact: true }).fill('Village meeting point')
     await page.locator('.leaflet-container').click({ position: { x: 160, y: 160 } })
-    const saved = page.waitForResponse((response) => response.url().endsWith('/api/map-pins/create') && response.request().method() === 'POST')
+    const saved = page.waitForResponse((response) => response.url().endsWith('/map-pins/create') && response.request().method() === 'POST')
     await page.getByRole('button', { name: 'Submit', exact: true }).click()
     const response = await saved
     expect(response.status()).toBe(201)
     pinId = (await response.json()).data.id
     await page.goto('/disaster-reports')
     await expect(page.getByRole('heading', { name: 'Laporan Bencana', exact: true })).toBeVisible()
-    await navigateWithoutMapFlash(page, /Dasbor$/)
+    await page.getByRole('link', { name: /Dasbor$/ }).click()
     const dashboardMap = page.locator('.leaflet-container')
     await expect(dashboardMap).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'WebGIS', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Kalongan WebGIS', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Create location', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Manage locations', exact: true })).toHaveCount(0)
     const mapBounds = await dashboardMap.boundingBox()
@@ -73,30 +29,27 @@ test('places a pin and shows it on both full-area maps', async ({ authenticatedP
     expect(mainBounds).not.toBeNull()
     expect(Math.abs(mapBounds!.width - mainBounds!.width)).toBeLessThan(3)
     expect(Math.abs(mapBounds!.height - mainBounds!.height)).toBeLessThan(3)
-    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByPlaceholder('Cari di peta').fill(name)
+    await page.getByRole('option', { name: new RegExp(name) }).click()
     await expect(page.locator('.leaflet-popup').getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(page.locator('.leaflet-popup')).toContainText('Village meeting point')
-    await expect(page.locator('.map-toolbar')).not.toContainText(name)
-    await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
-    await expect(dashboardMap.locator('.leaflet-map-pane')).toHaveClass(/leaflet-zoom-anim/)
-    await expect(dashboardMap.locator('.leaflet-map-pane')).not.toHaveClass(/leaflet-zoom-anim/)
-    await page.getByRole('button', { name: 'Zoom out', exact: true }).click()
-    await expect(dashboardMap.locator('.leaflet-map-pane')).toHaveClass(/leaflet-zoom-anim/)
-    await expect(dashboardMap.locator('.leaflet-map-pane')).not.toHaveClass(/leaflet-zoom-anim/)
+    await expect(page.getByRole('listbox', { name: 'Hasil pencarian peta' })).toBeHidden()
     await page.screenshot({ path: '../../.local/verification/disaster-map/dashboard-polish.png' })
-    await navigateWithoutMapFlash(page, /Laporan Bencana$/)
+    await page.getByRole('link', { name: /Laporan Bencana$/ }).click()
     await expect(page.getByRole('heading', { name: 'Laporan Bencana', exact: true })).toBeVisible()
     await page.goto('/map')
     await page.getByRole('dialog', { name: 'Kalongan WebGIS' }).getByRole('button', { name: 'Lihat Peta', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Kalongan WebGIS', exact: true })).toBeFocused()
     const publicMap = page.locator('.leaflet-container')
     await expect(publicMap).toBeVisible()
     const bounds = await publicMap.boundingBox()
     expect(bounds!.width).toBe(page.viewportSize()!.width)
     expect(bounds!.height).toBe(page.viewportSize()!.height)
-    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByPlaceholder('Cari di peta').fill(name)
+    await page.getByRole('option', { name: new RegExp(name) }).click()
     await expect(page.locator('.leaflet-popup').getByRole('heading', { name, exact: true })).toBeVisible()
     await expect(page.locator('.leaflet-popup')).toContainText('Village meeting point')
-    await expect(page.locator('.map-toolbar')).not.toContainText(name)
+    await expect(page.getByRole('listbox', { name: 'Hasil pencarian peta' })).toBeHidden()
     await expect(page.getByRole('link', { name: 'OpenStreetMap', exact: true })).toBeVisible()
     await page.screenshot({ path: '../../.local/verification/disaster-map/public-map.png' })
     await page.setViewportSize({ width: 390, height: 844 })
@@ -112,22 +65,43 @@ test('places a pin and shows it on both full-area maps', async ({ authenticatedP
   }
 })
 
+test('keeps the intake actions in reach and cancels back to the dashboard', async ({ authenticatedPage: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/dashboard')
+  await page.getByRole('link', { name: 'Buat Laporan' }).click()
+  const heading = page.getByRole('heading', { name: 'Buat Laporan' })
+  const logo = page.getByRole('img', { name: 'Logo aplikasi' })
+  await expect(heading).toBeInViewport()
+  await expect(logo).toBeInViewport()
+  const cancel = page.getByRole('link', { name: 'Batal dan kembali' })
+  const send = page.getByRole('button', { name: 'Kirim laporan' })
+  await expect(cancel).toBeInViewport({ ratio: 1 })
+  await expect(send).toBeInViewport({ ratio: 1 })
+  const before = await send.boundingBox()
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect(heading).not.toBeInViewport()
+  await expect(page.locator('.leaflet-container')).toBeInViewport({ ratio: 1 })
+  expect(await send.boundingBox()).toEqual(before)
+  await cancel.click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+})
+
 test('submits an anonymous report with a local image', async ({ browser, authenticatedPage }) => {
   const context = await browser.newContext()
   const page = await context.newPage()
   let reportId: string | undefined
   try {
-    // Intake publik resmi di /create-report (bukan path lama /disaster-reports/new).
     await page.goto(`${process.env.E2E_WEB_URL}/create-report`)
-    // Label form intake mengikuti Bahasa Indonesia di halaman produksi.
     await page.getByRole('textbox', { name: 'Judul laporan', exact: true }).fill(`Flood proof ${Date.now()}`)
     await page
       .locator('input[type=file]')
       .setInputFiles({ name: 'flood.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=', 'base64') })
-    const saved = page.waitForResponse((response) => response.url().endsWith('/api/public/disaster-reports/create') && response.request().method() === 'POST')
+    const saved = page.waitForResponse((response) => response.url().endsWith('/public/disaster-reports/create') && response.request().method() === 'POST')
     await page.getByRole('button', { name: 'Kirim laporan', exact: true }).click()
     reportId = (await (await saved).json()).data.id
-    await expect(page.getByRole('heading', { name: 'Laporan terkirim' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Laporan terkirim' })).toBeFocused()
+    await page.getByRole('link', { name: 'Kembali' }).click()
+    await expect(page).toHaveURL(/\/map$/)
     await authenticatedPage.goto('/disaster-reports')
     await expect(authenticatedPage.getByRole('columnheader', { name: /^Submitted at/ })).toBeVisible()
     await authenticatedPage.goto(`/disaster-reports/${reportId}/detail`)

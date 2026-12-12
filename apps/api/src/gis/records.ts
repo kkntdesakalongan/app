@@ -1,4 +1,4 @@
-import { gisDatasets } from "../routes/(authenticated)/gis-data/schema";
+import { gisDatasets } from "@kalongan/gis";
 import type { gisData } from "../routes/(authenticated)/gis-data/gis-data.table";
 export function gisRecord(row: typeof gisData.$inferSelect) {
   const definition = gisDatasets.find((dataset) => dataset.code === row.code);

@@ -13,7 +13,7 @@ test.describe('first fast session', () => {
     firstSession = (await firstContext.cookies()).find(({ name }) => name.includes('session'))?.value
     expect(firstSession).toBeTruthy()
     await page.goto('/dashboard')
-    await expect(page.getByText('Dasbor', { exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Kalongan WebGIS', exact: true })).toBeVisible()
     const response = await page.request.get(`${requiredE2eValue('E2E_API_URL')}/me`)
     expect(response.ok()).toBe(true)
   })
@@ -21,7 +21,7 @@ test.describe('first fast session', () => {
 
 test('a UI session can log out', async ({ authenticatedPage: page }) => {
   const apiUrl = requiredE2eValue('E2E_API_URL')
-  await page.request.post(`${apiUrl}/auth/sign-out`, {
+  await page.request.post(`${apiUrl}/api/auth/sign-out`, {
     headers: { Origin: requiredE2eValue('E2E_WEB_URL') },
   })
   await page.context().clearCookies()
@@ -36,7 +36,7 @@ test.describe('second fast session', () => {
     const session = (await page.context().cookies()).find(({ name }) => name.includes('session'))?.value
     if (process.env.E2E_ITERATION === '1') expect(session).toBe(firstSession)
     await page.goto('/dashboard')
-    await expect(page.getByText('Dasbor', { exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Kalongan WebGIS', exact: true })).toBeVisible()
     const response = await page.request.get(`${requiredE2eValue('E2E_API_URL')}/me`)
     expect(response.ok()).toBe(true)
   })

@@ -1,21 +1,15 @@
 <script setup lang="ts">
-import Card from '@southneuhof/loom/components/base/Card.vue'
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, DialogContent, DialogDescription, DialogRoot, DialogTitle, DialogTrigger } from 'reka-ui'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Tooltip from '@southneuhof/loom/components/base/Tooltip.vue'
+import { Button, Card, IconButton, Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@southneuhof/loom-m3-vue'
+import { Icon, useCollection } from '@southneuhof/loom'
 import { breakpointsTailwind, onClickOutside, useBreakpoints, useEventListener, usePermission, useSupported } from '@vueuse/core'
-import { computed, inject, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
 import { motion, useReducedMotion, type $Transition } from 'motion-v'
-import { directive as vTippy } from 'vue-tippy'
 import * as L from 'leaflet'
 import type { Feature } from 'geojson'
 import 'leaflet/dist/leaflet.css'
-import { z } from 'zod/v4'
-import { mapPinsSelectSchema } from '@southneuhof/api/src/routes/(authenticated)/map-pins/schema.ts'
-import { isGisTileDataset, isProgeoDataset } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
-import { routeLeaveCleanup } from '@/components/routing/routeTransition'
-import { rpc } from '@/framework/rpc'
+import { isGisTileDataset, isProgeoDataset, type GisDatasetCode } from '@kalongan/gis'
+import { api } from '@/framework/api'
 import { evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
 import GisLayerPicker from './GisLayerPicker.vue'
 import KalonganProfile from './KalonganProfile.vue'
@@ -26,22 +20,15 @@ import { GisRasterTiles } from './gisRasterTiles'
 import { gisFeaturePopup, progeoPopup } from './progeoPopups'
 import type { EwsFilters } from './ewsFilters'
 import { kalonganBoundingBox, useEwsStations, type EwsStation } from './useEwsStations'
-import { useCollection, type CollectionLoadContext } from '@southneuhof/loom'
-const { publicMap = false } = defineProps<{ publicMap?: boolean }>()
+
 const kalonganCenter = L.latLng(-7.13528, 110.44667)
 const dusunLabelMinZoom = 13
-const pinSchema = mapPinsSelectSchema.pick({ id: true, name: true, description: true, latitude: true, longitude: true })
-async function loadPins({ signal }: CollectionLoadContext) {
-  const response = await rpc.public['map-pins'].$get({}, { init: { signal } })
-  if (!response.ok) throw new Error('Cannot load locations.')
-  return { data: z.array(pinSchema).parse(await response.json()) }
-}
+const loadPins = api.collection('/public/map-pins')
 const { records: pins, error, refresh } = useCollection(() => ({ load: loadPins, query: {} }))
 const gis = useGisLayers()
 const ewsFilters = ref<EwsFilters>({})
 const { stations, state: ewsState, errorMessage: ewsError, retry: retryEws } = useEwsStations(ewsFilters)
 const detectionFillId = useId()
-const deferCleanup = inject(routeLeaveCleanup, (cleanup) => cleanup())
 const mobile = useBreakpoints(breakpointsTailwind).smaller('lg')
 const layersOpen = ref(false)
 const layersAnchor = ref<HTMLElement>()
@@ -83,7 +70,7 @@ const searchItems = computed(() => [
     })),
 ])
 const profileOpen = ref(false)
-const profileTrigger = ref<InstanceType<typeof Button>>()
+const profileTrigger = ref<InstanceType<typeof IconButton>>()
 const profileDusun = ref<string>()
 const profileLoading = ref(false)
 const profileFailed = ref(false)
@@ -128,7 +115,7 @@ async function loadProfile() {
   if (profileLoading.value) return
   profileLoading.value = true
   profileFailed.value = false
-  const results = await Promise.allSettled(profileCodes.map(gis.load))
+  const results = await Promise.allSettled(profileCodes.filter((code) => gis.available.value.includes(code)).map(gis.load))
   profileFailed.value = results.some((result) => result.status === 'rejected')
   profileLoading.value = false
 }
@@ -144,8 +131,10 @@ function toggleProfile() {
   }
   profileOpen.value = true
   map?.closePopup()
-  void loadProfile()
 }
+watch([profileOpen, gis.available], ([open]) => {
+  if (open) void loadProfile()
+})
 function selectProfileDusun(name: string, focus = false) {
   profileDusun.value = name
   if (!profileOpen.value) return false
@@ -190,7 +179,7 @@ onClickOutside(
   () => {
     if (mobile.value) legendOpen.value = false
   },
-  { ignore: ['.map-welcome', '.map-welcome-scrim'] }
+  { ignore: ['.map-welcome', '[data-slot=dialog-overlay]'] }
 )
 watch(mobile, () => {
   layersOpen.value = false
@@ -268,7 +257,7 @@ function syncLocationPermission(permission: PermissionState | undefined, previou
   }
 }
 watch(locationPermission, syncLocationPermission)
-async function toggleGisLayer(id: string, code: string) {
+async function toggleGisLayer(id: string, code: GisDatasetCode) {
   const sequence = ++gisToggleSequence
   await gis.toggle(id, code)
   const overlay = gis.datasets.value[code]
@@ -357,7 +346,7 @@ function renderGis() {
           label.textContent = name
           featureLayer.bindTooltip(label, { permanent: true, direction: 'center', pane: 'gis-dusun-labels', className: 'batas-dusun-label' })
         }
-        const profileName = publicMap ? dusunName(feature) : undefined
+        const profileName = dusunName(feature)
         if (profileName) {
           featureLayer.on('click keypress', (event: L.LeafletMouseEvent | L.LeafletKeyboardEvent) => {
             if (event.originalEvent instanceof KeyboardEvent && event.originalEvent.key !== 'Enter') return
@@ -369,7 +358,7 @@ function renderGis() {
             const popup = featureLayer.getPopup()
             if (popup && toolbar.value) {
               popup.options.autoPanPaddingTopLeft = L.point(12, toolbar.value.offsetHeight + 24)
-              popup.options.autoPanPaddingBottomRight = L.point(12, publicMap ? 100 : 52)
+              popup.options.autoPanPaddingBottomRight = L.point(12, 100)
             }
             if (progeo) {
               const related =
@@ -402,7 +391,7 @@ function renderGis() {
             if (profileOpen.value) featureLayer.closePopup()
           })
         }
-        if (publicMap && progeo) {
+        if (progeo) {
           const title = name ?? feature.properties?.Nama
           if (typeof title !== 'string' || !title.trim()) return
           const point = legend[0]
@@ -421,9 +410,9 @@ function renderGis() {
       },
     }
     const vectorLayer = L.geoJSON(overlay.data, options).addTo(gisGroup)
-    if (publicMap) vectorLayers.set(definition.id, vectorLayer)
+    vectorLayers.set(definition.id, vectorLayer)
   }
-  if (publicMap) gisSearch.value = [...places.values()]
+  gisSearch.value = [...places.values()]
 }
 function mapGisLegend(layer: (typeof gisLayers)[number]): ReturnType<typeof gisLegend> {
   const overlay = gis.datasets.value[layer.code]
@@ -434,7 +423,7 @@ watch([gis.selected, gis.datasets], renderGis)
 watch([profileOpen, profileBoundary], ([open, boundary]) => {
   profileHighlight?.remove()
   profileHighlight =
-    open && boundary && map ? L.geoJSON(boundary, { pane: 'gis-profile', interactive: false, style: { color: 'var(--map-profile-highlight)', weight: 3, fillOpacity: 0.12 } }).addTo(map) : undefined
+    open && boundary && map ? L.geoJSON(boundary, { pane: 'gis-profile', interactive: false, style: { color: 'var(--md-sys-color-primary)', weight: 3, fillOpacity: 0.12 } }).addTo(map) : undefined
 })
 function renderPins() {
   if (!markers || !map) return
@@ -467,9 +456,9 @@ function renderPins() {
     const toolbarHeight = host.value?.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect().height ?? 100
     marker.bindPopup(content, { className: 'location-popup', maxWidth: 320, autoPanPaddingTopLeft: L.point(20, toolbarHeight + 20) })
     marker.addTo(markers)
-    if (publicMap) places.push({ id: `pin:${pin.id}`, title: pin.name, detail: pin.description || 'Lokasi', icon: 'map-pin', select: () => focusFeature(marker) })
+    places.push({ id: `pin:${pin.id}`, title: pin.name, detail: pin.description || 'Lokasi', icon: 'map-pin', select: () => focusFeature(marker) })
   }
-  if (publicMap) pinSearch.value = places
+  pinSearch.value = places
 }
 const statusLabels: Record<EwsStation['statusCode'], string> = {
   normal: 'Normal and active',
@@ -553,16 +542,15 @@ function renderEws() {
       className: 'ews-detection-range',
     }).addTo(ewsLayers)
     marker.addTo(ewsLayers)
-    if (publicMap)
-      places.push({
-        id: `ews:${station.type}:${station.name}:${station.latitude}:${station.longitude}`,
-        title: station.name,
-        detail: 'Stasiun EWS',
-        icon: 'broadcast',
-        select: () => focusFeature(marker),
-      })
+    places.push({
+      id: `ews:${station.type}:${station.name}:${station.latitude}:${station.longitude}`,
+      title: station.name,
+      detail: 'Stasiun EWS',
+      icon: 'broadcast',
+      select: () => focusFeature(marker),
+    })
   }
-  if (publicMap) stationSearch.value = places
+  stationSearch.value = places
 }
 watch(pins, renderPins)
 watch(stations, renderEws)
@@ -587,7 +575,7 @@ onMounted(() => {
   map.createPane('gis-roads').style.zIndex = '405'
   map.createPane('gis-routes').style.zIndex = '410'
   map.createPane('gis-points').style.zIndex = '420'
-  if (publicMap) map.createPane('gis-profile').style.zIndex = '415'
+  map.createPane('gis-profile').style.zIndex = '415'
   const dusunLabels = map.createPane('gis-dusun-labels')
   dusunLabels.style.zIndex = '425'
   const syncDusunLabels = () => {
@@ -608,15 +596,13 @@ onMounted(() => {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map)
-  if (publicMap) {
-    const attributionControl = locationMap.attributionControl?.getContainer()
-    if (attributionControl) attribution.value?.append(attributionControl)
-    const viewport = window.visualViewport
-    if (viewport) {
-      useEventListener(viewport, ['resize', 'scroll'], () => {
-        keyboardOffset.value = viewport.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0
-      })
-    }
+  const attributionControl = locationMap.attributionControl?.getContainer()
+  if (attributionControl) attribution.value?.append(attributionControl)
+  const viewport = window.visualViewport
+  if (viewport) {
+    useEventListener(viewport, ['resize', 'scroll'], () => {
+      keyboardOffset.value = viewport.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0
+    })
   }
   tiles.on('tileerror', () => {
     tileError.value = true
@@ -639,11 +625,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearLocation()
   observer?.disconnect()
-  deferCleanup(() => map?.remove())
+  map?.remove()
 })
 </script>
 <template>
-  <div class="location-map absolute inset-0 isolate" :class="{ 'location-map-full': publicMap }">
+  <div class="location-map absolute inset-0 isolate overflow-hidden">
     <svg width="0" height="0" aria-hidden="true" class="pointer-events-none absolute text-info">
       <defs>
         <radialGradient :id="detectionFillId">
@@ -662,10 +648,8 @@ onBeforeUnmount(() => {
       <div class="map-toolbar-row relative flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-1">
           <slot />
-          <Button
-            v-if="publicMap"
+          <IconButton
             ref="profileTrigger"
-            kind="icon"
             variant="standard"
             type="button"
             ariaLabel="Tentang Kalongan"
@@ -673,30 +657,28 @@ onBeforeUnmount(() => {
             v-bind="{ title: 'Tentang Kalongan', 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
             @click="toggleProfile"
           >
-            <template #icon><Icon name="information" /></template>
-          </Button>
-          <Button
-            v-if="locationWarning"
-            v-tippy="{ content: locationWarning, placement: 'bottom-start', trigger: 'mouseenter focus click', delay: 300, maxWidth: 260 }"
-            type="button"
-            kind="icon"
-            variant="standard"
-            color="warning"
-            ariaLabel="Masalah lokasi"
-            class="map-location-warning w-8 min-w-8"
-          >
-            <template #icon><Icon name="error-warning" /></template>
-          </Button>
+            <Icon name="information" />
+          </IconButton>
+          <TooltipProvider v-if="locationWarning">
+            <Tooltip :delay-duration="300">
+              <TooltipTrigger as-child>
+                <IconButton variant="standard" tone="error" ariaLabel="Masalah lokasi" class="map-location-warning w-8 min-w-8">
+                  <Icon name="error-warning" />
+                </IconButton>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" align="start">{{ locationWarning }}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
           <slot name="actions" />
         </div>
       </div>
-      <div v-if="publicMap" ref="attribution" class="map-attribution relative mt-2 flex justify-end empty:hidden" />
+      <div ref="attribution" class="map-attribution relative mt-2 flex justify-end empty:hidden" />
     </div>
     <Transition name="map-profile">
       <KalonganProfile
-        v-if="publicMap && profileOpen"
+        v-if="profileOpen"
         :style="{ '--map-keyboard-offset': `${keyboardOffset}px` }"
         :dusun="profileNames"
         :selected="profileDusun"
@@ -704,7 +686,7 @@ onBeforeUnmount(() => {
         :households="profileNumber('KK')"
         :fruits="profileFruits"
         :facilities="profileFacilities"
-        :loading="profileLoading"
+        :loading="profileLoading || gis.loading.value"
         :failed="profileFailed"
         @close="closeProfile"
         @overview="profileDusun = undefined"
@@ -714,61 +696,34 @@ onBeforeUnmount(() => {
       />
     </Transition>
     <DialogRoot v-model:open="layersOpen" :modal="false">
-      <div class="map-controls absolute flex items-end gap-2" :style="publicMap ? { '--map-keyboard-offset': `${keyboardOffset}px` } : undefined">
+      <div class="map-controls absolute flex items-end gap-2" :style="{ '--map-keyboard-offset': `${keyboardOffset}px` }">
         <div class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
           <div v-if="showLocationAction || mapError || retryingMap" class="map-helpers flex items-center justify-end gap-2" :inert="layersOpen">
             <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
-              <Button
-                type="button"
-                variant="filled"
-                class="map-location-trigger w-full min-w-0 bg-secondary px-3 text-on-secondary after:bg-on-secondary-hover focus-visible:outline-secondary focus-visible:after:bg-on-secondary-active active:after:bg-on-secondary-active aria-disabled:bg-secondary aria-disabled:text-on-secondary"
-                :soft-disabled="locationState === 'locating'"
-                @click="locate"
-              >
-                <template #icon
-                  ><span aria-hidden="true"><Icon name="crosshair" /></span
-                ></template>
+              <Button type="button" variant="filled" class="map-location-trigger w-full min-w-0 px-3" :disabled="locationState === 'locating'" @click="locate">
+                <template #leading><Icon name="crosshair" /></template>
                 <span class="truncate" aria-live="polite">{{ locationState === 'locating' ? 'Mencari lokasi…' : 'Izinkan lokasi' }}</span>
               </Button>
             </div>
             <div v-if="mapError || retryingMap" class="map-control-square pointer-events-auto shrink-0" :aria-busy="retryingMap">
-              <Tooltip>
-                <template #trigger>
-                  <Button
-                    type="button"
-                    kind="icon"
-                    variant="filled"
-                    color="warning"
-                    ariaLabel="Refresh map data"
-                    class="map-control-square aria-disabled:bg-warning aria-disabled:text-on-warning"
-                    :soft-disabled="retryingMap"
-                    @click="retryMap"
-                  >
-                    <template #icon><Icon name="refresh" :class="{ 'motion-safe:animate-spin': retryingMap }" /></template>
-                  </Button>
-                </template>
-                <template #content>{{ retryingMap ? 'Refreshing map data…' : mapError }}</template>
-              </Tooltip>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger as-child>
+                    <IconButton type="button" variant="filled" tone="error" ariaLabel="Refresh map data" class="map-control-square" :disabled="retryingMap" @click="retryMap">
+                      <Icon name="refresh" :class="{ 'motion-safe:animate-spin': retryingMap }" />
+                    </IconButton>
+                  </TooltipTrigger>
+                  <TooltipContent>{{ retryingMap ? 'Refreshing map data…' : mapError }}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </div>
           </div>
-          <MapSearch v-if="publicMap" class="map-public-search pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
+          <MapSearch class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
         </div>
-        <Card
-          ref="legendCard"
-          :variant="publicMap ? 'filled' : 'elevated'"
-          color="surfaceContainer"
-          v-bind="{ inert: layersOpen }"
-          class="relative z-[500] min-w-0 flex-1 gap-0 p-0 lg:w-64 lg:flex-none"
-          :class="{ 'overflow-visible bg-transparent': publicMap }"
-        >
+        <Card ref="legendCard" variant="filled" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 overflow-visible bg-transparent p-0 lg:w-64 lg:flex-none">
           <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
             <CollapsibleTrigger
-              class="map-legend-trigger group flex w-full items-center justify-between gap-2 py-2 text-left"
-              :class="
-                publicMap
-                  ? 'map-drawer-trigger px-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
-                  : 'px-3 text-xs font-medium transition-colors hover:bg-on-surface/[8%] focus-visible:outline-none focus-visible:bg-on-surface/[8%]'
-              "
+              class="map-legend-trigger map-drawer-trigger group flex w-full items-center justify-between gap-2 px-4 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             >
               <span class="flex items-center gap-2"
                 ><span aria-hidden="true" class="inline-flex text-primary"><Icon name="map-2" size="lg" /></span>Legend</span
@@ -777,8 +732,8 @@ onBeforeUnmount(() => {
                 <Icon name="arrow-up-s" />
               </span>
             </CollapsibleTrigger>
-            <CollapsibleContent class="legend-content" :class="{ 'map-drawer': publicMap }">
-              <div :class="{ 'map-drawer-surface': publicMap }">
+            <CollapsibleContent class="legend-content map-drawer">
+              <div class="map-drawer-surface">
                 <div class="legend-items space-y-2 overflow-y-auto overscroll-contain border-b border-outline-variant/50 px-3 py-2 text-xs">
                   <section v-for="layer in gisLayers.filter((item) => gis.selected.value.includes(item.id))" :key="layer.id">
                     <h2 class="font-medium">{{ layer.label }}</h2>
@@ -838,9 +793,8 @@ onBeforeUnmount(() => {
                 </div>
                 <footer class="flex shrink-0 items-center justify-between pl-4">
                   <DialogTitle class="text-sm font-medium leading-5">Map layers</DialogTitle>
-                  <Button
+                  <IconButton
                     type="button"
-                    kind="icon"
                     variant="tonal"
                     ariaLabel="Close map layers"
                     class="map-layers-button map-control-square border-0 focus-visible:outline-offset-[-3px]"
@@ -851,16 +805,9 @@ onBeforeUnmount(() => {
             </Transition>
           </div>
           <DialogTrigger as-child>
-            <Button
-              v-show="!layersOpen"
-              type="button"
-              kind="icon"
-              :variant="gis.selected.value.length ? 'tonal' : 'elevated'"
-              ariaLabel="Map layers"
-              class="map-layers-button map-control-square border-0 focus-visible:outline-offset-[-3px]"
-            />
+            <IconButton v-show="!layersOpen" type="button" variant="tonal" ariaLabel="Map layers" class="map-layers-button map-control-square border-0 focus-visible:outline-offset-[-3px]" />
           </DialogTrigger>
-          <span class="map-layers-icon" :class="layersOpen || gis.selected.value.length ? 'text-on-secondary-container' : 'text-primary'" aria-hidden="true">
+          <span class="map-layers-icon text-on-secondary-container" aria-hidden="true">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
               <MotionPath :initial="false" :animate="{ d: layersOpen ? 'M 6 6 L 9 9 L 12 12 L 15 15 L 18 18' : 'M 4 8 L 12 4 L 20 8 L 12 12 L 4 8' }" :transition="layersIconTransition" />
               <MotionPath :initial="false" :animate="{ d: layersOpen ? 'M 12 12 L 12 12 L 12 12' : 'M 4 12 L 12 16 L 20 12', opacity: layersOpen ? 0 : 1 }" :transition="layersIconTransition" />
@@ -880,17 +827,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+@reference "../../assets/main.css";
 .location-map {
   container-type: inline-size;
   --map-controls-bottom: var(--map-mobile-controls-bottom, calc(var(--mobile-navigation-pill-height, 56px) + env(safe-area-inset-bottom, 0px) + 1.75rem));
   --map-controls-left: max(1rem, env(safe-area-inset-left, 0px));
   --map-controls-right: max(1rem, env(safe-area-inset-right, 0px));
-}
-.location-map {
-  --map-profile-highlight: #00796b;
-}
-:global(.dark) .location-map {
-  --map-profile-highlight: #70e2cd;
 }
 .location-map:has(.map-helpers) {
   --map-profile-clearance: 9rem;
@@ -991,7 +933,7 @@ onBeforeUnmount(() => {
   @apply bg-surface-container;
   width: var(--map-layers-width);
   height: var(--map-layers-height);
-  box-shadow: 0 12px 36px rgb(var(--md-sys-color-shadow) / 0.28);
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--md-sys-color-shadow) 28%, transparent);
   transition-delay: 0s;
 }
 .map-layers-panel {
@@ -1013,7 +955,7 @@ onBeforeUnmount(() => {
 .legend-items {
   max-height: min(26rem, 42svh, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 8rem));
 }
-@media (min-width: theme('screens.lg')) {
+@media (min-width: theme(--breakpoint-lg)) {
   .location-map {
     --map-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
     --map-controls-right: max(0.75rem, env(safe-area-inset-right, 0px));
@@ -1030,32 +972,6 @@ onBeforeUnmount(() => {
 .legend-content {
   overflow: hidden;
 }
-.legend-content:not(.map-drawer)[data-state='open'] {
-  animation: legend-expand 400ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.legend-content:not(.map-drawer)[data-state='closed'] {
-  animation: legend-collapse 350ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes legend-expand {
-  from {
-    height: 0;
-    opacity: 0;
-  }
-  to {
-    height: var(--reka-collapsible-content-height);
-    opacity: 1;
-  }
-}
-@keyframes legend-collapse {
-  from {
-    height: var(--reka-collapsible-content-height);
-    opacity: 1;
-  }
-  to {
-    height: 0;
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .legend-content {
     animation: none;
@@ -1071,7 +987,7 @@ onBeforeUnmount(() => {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0.12), transparent 70%), linear-gradient(to bottom, rgb(var(--md-sys-color-surface) / 0.72), rgb(var(--md-sys-color-surface) / 0));
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.12), transparent 70%), linear-gradient(to bottom, color-mix(in srgb, var(--md-sys-color-surface) 72%, transparent), transparent);
 }
 .map-atmosphere > div {
   position: absolute;
@@ -1096,7 +1012,7 @@ onBeforeUnmount(() => {
 }
 @media (prefers-reduced-transparency: reduce) {
   .map-toolbar {
-    background: rgb(var(--md-sys-color-surface));
+    background: var(--md-sys-color-surface);
   }
   .map-atmosphere::after {
     display: none;
@@ -1109,6 +1025,7 @@ onBeforeUnmount(() => {
 </style>
 
 <style>
+@reference "../../assets/main.css";
 .location-map .leaflet-tooltip.batas-dusun-label {
   background: transparent;
   border: 0;
@@ -1153,14 +1070,14 @@ onBeforeUnmount(() => {
 }
 .location-popup .leaflet-popup-content-wrapper,
 .location-popup .leaflet-popup-tip {
-  background: rgb(var(--md-sys-color-surface-container-lowest));
-  color: rgb(var(--md-sys-color-on-surface));
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
 }
 .location-popup .leaflet-popup-content {
   margin: 1rem;
 }
 .location-popup a.leaflet-popup-close-button {
-  color: rgb(var(--md-sys-color-on-surface));
+  color: var(--md-sys-color-on-surface);
 }
 .gis-popup .leaflet-popup-content-wrapper {
   @apply rounded-2xl bg-surface-container;
@@ -1175,7 +1092,7 @@ onBeforeUnmount(() => {
   @apply text-sm;
   width: min(20rem, calc(100cqw - 1.5rem)) !important;
   margin: 0;
-  font-family: 'Geist Sans', ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--md-ref-typeface-plain);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -1219,18 +1136,18 @@ onBeforeUnmount(() => {
 .public-map-viewport .location-map {
   --map-controls-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
 }
-.location-map-full .map-secondary-controls {
+.location-map .map-secondary-controls {
   z-index: 499;
 }
-@media (min-width: theme('screens.lg')) {
-  .location-map-full .map-secondary-controls {
-    padding-bottom: calc(var(--map-control-size) + 0.5rem);
+@media (min-width: theme(--breakpoint-lg)) {
+  .location-map .map-secondary-controls {
+    left: auto;
+    right: max(calc(50cqw - var(--map-controls-right) - 11rem), calc(100% + 0.75rem));
+    bottom: 0;
+    width: min(22rem, 100cqw - var(--map-toolbar-width) - 5rem);
   }
-  .map-public-search {
-    position: absolute;
-    right: calc(50cqw - var(--map-controls-right) - 11rem);
-    bottom: calc(-1 * (var(--map-control-size) + 0.5rem));
-    width: 22rem;
+  .map-helpers {
+    justify-self: center;
   }
 }
 .map-drawer-trigger {
@@ -1285,7 +1202,7 @@ onBeforeUnmount(() => {
 .map-attribution .leaflet-control-attribution a {
   @apply text-on-surface-variant underline-offset-2 hover:underline;
 }
-.location-map-full .map-toolbar {
+.location-map .map-toolbar {
   padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
   padding-left: max(1rem, env(safe-area-inset-left, 0px));
   padding-right: max(1rem, env(safe-area-inset-right, 0px));

@@ -30,7 +30,7 @@ beforeEach(async () => {
   await once(server, 'listening')
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('Expected a TCP address')
-  socket = new WebSocket(`ws://127.0.0.1:${address.port}/api/public/ews/ws`)
+  socket = new WebSocket(`ws://127.0.0.1:${address.port}/public/ews/ws`)
   await once(socket, 'open')
 })
 

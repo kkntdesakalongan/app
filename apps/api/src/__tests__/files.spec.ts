@@ -1,7 +1,7 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "../db";
 import { app as rawApp } from "../app";
-import { cleanupSessions, createSystemSession } from "../testing/session";
+import { createSystemSession } from "../testing/session";
 import {
   createPresignedDownload,
   createPresignedUpload,
@@ -30,7 +30,7 @@ function routeRequest(
 ) {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (cookie) headers.set("Cookie", cookie);
-  return rawApp.request(`/api${path}`, {
+  return rawApp.request(path, {
     method,
     headers,
     body:
@@ -47,7 +47,11 @@ function request(body: unknown, cookie = sessionCookie) {
 }
 
 describe("file upload presign route", () => {
-  beforeEach(async () => {
+  beforeAll(async () => {
+    sessionCookie = (await createSystemSession([], "files")).cookie;
+  });
+
+  beforeEach(() => {
     signer.mockReset();
     signer.mockResolvedValue({
       url: "https://storage.test/upload",
@@ -66,10 +70,8 @@ describe("file upload presign route", () => {
       CommonPrefixes: [],
       Contents: [],
     });
-    sessionCookie = (await createSystemSession([], "files")).cookie;
   });
 
-  afterEach(() => cleanupSessions());
   afterAll(() => closeDb());
 
   it("requires an authenticated session", async () => {
@@ -153,10 +155,14 @@ describe("file upload presign route", () => {
     }
   });
 
-  it("lists objects and folders under an authenticated prefix", async () => {
+  it("paginates across storage pages and counts files and folders", async () => {
     lister.mockResolvedValueOnce({
       $metadata: {},
       CommonPrefixes: [{ Prefix: "uploads/images/" }],
+      NextContinuationToken: "next",
+    });
+    lister.mockResolvedValueOnce({
+      $metadata: {},
       Contents: [
         {
           Key: "uploads/report.txt",
@@ -166,24 +172,23 @@ describe("file upload presign route", () => {
       ],
     });
 
-    const response = await routeRequest("/files?prefix=uploads/", "GET");
+    const response = await routeRequest("/files?prefix=uploads/&page=2&pageSize=1", "GET");
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       data: [
-        { id: "uploads/images/", kind: "folder", name: "images" },
         {
           id: "uploads/report.txt",
           kind: "file",
           name: "report.txt",
           mimeType: "text/plain",
           size: 12,
-          url: "http://localhost/api/files/object?key=uploads%2Freport.txt",
+          url: "http://localhost/files/object?key=uploads%2Freport.txt",
         },
       ],
-      meta: { total: 2, totalPage: 1 },
+      meta: { page: 2, pageSize: 1, total: 2 },
     });
-    expect(lister).toHaveBeenCalledWith("uploads/");
+    expect(lister).toHaveBeenLastCalledWith("uploads/", "next");
   });
 
   it("redirects authenticated display requests to a signed GET URL", async () => {
@@ -193,6 +198,7 @@ describe("file upload presign route", () => {
     );
 
     expect(response.status).toBe(302);
+    expect(response.headers.get("Cache-Control")).toBe("private, max-age=600");
     expect(response.headers.get("Location")).toBe(
       "https://storage.test/download",
     );

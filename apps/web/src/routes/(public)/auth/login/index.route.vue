@@ -3,17 +3,12 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { clearIdentity, refreshIdentity } from '@/framework/identity'
 import Logo from '@/assets/corporate/common/Logo.vue'
-import config from '@/config'
 import { resolvePostLoginRoute } from '@/router/navigation'
 import { consumePostLoginRedirect } from '@/utils/post-login-redirect'
-import Card from '@southneuhof/loom/components/base/Card.vue'
-import Toast from '@southneuhof/loom/components/base/Toast.vue'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Spinner from '@southneuhof/loom/components/base/Spinner.vue'
-import TextInput from '@southneuhof/loom/components/inputs/TextInput.vue'
-import PasswordInput from '@southneuhof/loom/components/inputs/PasswordInput.vue'
-import { rpc } from '@/framework/rpc'
+import { Button, Card } from '@southneuhof/loom-m3-vue'
+import config from '@/config'
+import { Icon, Toast, Loader, TextInput, PasswordInput } from '@southneuhof/loom'
+import { api, ApiError } from '@/framework/api'
 
 const loginMessage = ref<{ message: string; type: 'error' | 'warning' | 'info' | 'success' | undefined }>({ message: '', type: undefined })
 const router = useRouter()
@@ -25,15 +20,11 @@ const CONNECTION_ERROR_MESSAGE = 'Tidak dapat terhubung ke server. Silakan coba 
 const PERMISSION_ERROR_MESSAGE = 'Gagal memuat akses aplikasi. Silakan coba lagi'
 const NO_DESTINATION_MESSAGE = 'Tidak ada halaman yang dapat diakses oleh akun ini'
 
-function clearStagedAccess() {
-  clearIdentity()
-}
-
 async function rejectLogin(message: string, sessionEstablished: boolean, clearAccess = false) {
-  if (clearAccess) clearStagedAccess()
+  if (clearAccess) clearIdentity()
   if (sessionEstablished) {
     try {
-      await rpc.auth['sign-out'].$post({ json: {} })
+      await api.call('POST', '/api/auth/sign-out')
     } catch (_) {}
   }
   loginMessage.value = { message, type: 'error' }
@@ -45,13 +36,7 @@ async function login() {
   let sessionEstablished = false
   let failureStage: 'sign-in' | 'identity' = 'sign-in'
   try {
-    const loginResponse = await rpc.auth['sign-in'].email.$post({ json: formData.value })
-    if (!loginResponse.ok) {
-      await rejectLogin(INVALID_CREDENTIALS_MESSAGE, false)
-      return
-    }
-
-    const loginData = await loginResponse.json()
+    const loginData = await api.call('POST', '/api/auth/sign-in/email', { body: formData.value })
     if (!loginData?.user) {
       await rejectLogin(INVALID_CREDENTIALS_MESSAGE, false)
       return
@@ -72,7 +57,11 @@ async function login() {
     }
 
     await router.push(destination)
-  } catch (_) {
+  } catch (error) {
+    if (failureStage === 'sign-in' && error instanceof ApiError && error.status && error.status >= 400 && error.status < 500 && !error.postWrite) {
+      await rejectLogin(INVALID_CREDENTIALS_MESSAGE, false)
+      return
+    }
     await rejectLogin(failureStage === 'identity' ? PERMISSION_ERROR_MESSAGE : CONNECTION_ERROR_MESSAGE, sessionEstablished, failureStage === 'identity')
   } finally {
     loading.value = false
@@ -81,13 +70,11 @@ async function login() {
 </script>
 
 <template>
-  <Card class="mx-auto flex w-full max-w-md flex-col gap-5 p-5 sm:gap-6 sm:p-8">
+  <Card variant="filled" class="bg-surface-container mx-auto flex w-full max-w-md flex-col gap-5 p-5 sm:gap-6 sm:p-8">
     <div class="flex items-center justify-between gap-3">
       <Logo class="w-12 shrink-0" />
       <Button variant="text" href="/map" class="min-h-11 px-2">
-        <template #icon
-          ><span aria-hidden="true"><Icon name="map-2" /></span
-        ></template>
+        <template #leading><Icon name="map-2" /></template>
         Peta
       </Button>
     </div>
@@ -97,7 +84,7 @@ async function login() {
       <PasswordInput :model-value="formData.password" @update:model-value="(value) => (formData.password = String(value))" name="password" autocomplete="current-password" label="Password" required />
       <Toast v-if="loginMessage.message" :type="loginMessage.type">{{ loginMessage.message }}</Toast>
       <Button :disabled="loading" type="submit" class="min-h-11 w-full">
-        <Spinner v-if="loading" />
+        <Loader v-if="loading" size="sm" class="size-5" />
         <template v-else>Login</template>
       </Button>
     </form>

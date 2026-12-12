@@ -1,5 +1,6 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { PermissionCode } from './authorization/catalog'
+import { identityCache } from './authorization/identity-cache'
 import { getDb } from './db'
 import { permissions } from './routes/(authenticated)/permissions/permissions.table'
 import {
@@ -8,6 +9,7 @@ import {
   rolePermissions,
 } from './routes/(authenticated)/roles/roles.table'
 import { users } from './routes/(authenticated)/users/users.table'
+import type { UserStatusCode } from './routes/(authenticated)/users/schema'
 
 export type OrgIdentity = {
   userId: string
@@ -15,77 +17,43 @@ export type OrgIdentity = {
     id: string
     name: string
     email: string
-    statusCode: string
+    statusCode: UserStatusCode
   }
   roleCodes: string[]
   permissions: ReadonlySet<PermissionCode>
 }
 
-function activeGrantCondition(userId: string, permissionCode?: PermissionCode) {
-  return and(
-    eq(roleAssignments.userId, userId),
-    eq(roleAssignments.active, true),
-    eq(users.statusCode, 'active'),
-    eq(roles.active, true),
-    eq(rolePermissions.active, true),
-    eq(permissions.active, true),
-    permissionCode ? eq(permissions.permissionCode, permissionCode) : undefined,
-  )
-}
-
-function grantQuery() {
-  const db = getDb()
-  return db
-    .select({ permissionCode: permissions.permissionCode })
-    .from(roleAssignments)
-    .innerJoin(users, eq(users.id, roleAssignments.userId))
-    .innerJoin(roles, eq(roles.id, roleAssignments.roleId))
-    .innerJoin(rolePermissions, eq(rolePermissions.roleId, roles.id))
-    .innerJoin(permissions, eq(permissions.id, rolePermissions.permissionId))
-}
-
-export async function resolveIdentity(userId: string): Promise<OrgIdentity | null> {
-  const db = getDb()
-  const profile = await db
+async function loadIdentity(userId: string): Promise<OrgIdentity | null> {
+  const [row] = await getDb()
     .select({
-      id: users.id,
-      name: users.name,
-      email: users.email,
-      statusCode: users.statusCode,
+      user: { id: users.id, name: users.name, email: users.email, statusCode: users.statusCode },
+      roleCodes: sql<string[]>`array_remove(array_agg(distinct ${roles.roleCode}), null)`,
+      permissions: sql<PermissionCode[]>`array_remove(array_agg(distinct ${permissions.permissionCode}), null)`,
     })
     .from(users)
-    .where(eq(users.id, userId))
-    .limit(1)
-  const user = profile[0]
-  if (!user || user.statusCode !== 'active') return null
+    .leftJoin(roleAssignments, and(eq(roleAssignments.userId, users.id), eq(roleAssignments.active, true)))
+    .leftJoin(roles, and(eq(roles.id, roleAssignments.roleId), eq(roles.active, true)))
+    .leftJoin(rolePermissions, and(eq(rolePermissions.roleId, roles.id), eq(rolePermissions.active, true)))
+    .leftJoin(permissions, and(eq(permissions.id, rolePermissions.permissionId), eq(permissions.active, true)))
+    .where(and(eq(users.id, userId), eq(users.statusCode, 'active')))
+    .groupBy(users.id)
+  return row ? { ...row, userId, permissions: new Set(row.permissions) } : null
+}
 
-  const activeRoles = await db
-    .selectDistinct({ roleCode: roles.roleCode })
-    .from(roleAssignments)
-    .innerJoin(roles, eq(roles.id, roleAssignments.roleId))
-    .where(and(
-      eq(roleAssignments.userId, userId),
-      eq(roleAssignments.active, true),
-      eq(roles.active, true),
-    ))
+export function resolveIdentity(userId: string): Promise<OrgIdentity | null> {
+  const now = Date.now()
+  const cached = identityCache.get(userId)
+  if (cached && cached.expiresAt > now) return cached.value
 
-  const granted = await grantQuery().where(activeGrantCondition(userId))
-  return {
-    userId,
-    user,
-    roleCodes: activeRoles.map(({ roleCode }) => roleCode),
-    permissions: new Set(granted.map(({ permissionCode }) => permissionCode as PermissionCode)),
+  identityCache.delete(userId)
+  if (identityCache.size >= 500) {
+    const oldest = identityCache.keys().next()
+    if (!oldest.done) identityCache.delete(oldest.value)
   }
-}
-
-export async function resolveEffectivePermissions(userId: string): Promise<ReadonlySet<PermissionCode>> {
-  const identity = await resolveIdentity(userId)
-  return identity?.permissions ?? new Set<PermissionCode>()
-}
-
-export async function can(userId: string, permissionCode: PermissionCode) {
-  const rows = await grantQuery()
-    .where(activeGrantCondition(userId, permissionCode))
-    .limit(1)
-  return Boolean(rows[0])
+  const value = loadIdentity(userId).catch((error) => {
+    if (identityCache.get(userId)?.value === value) identityCache.delete(userId)
+    throw error
+  })
+  identityCache.set(userId, { expiresAt: now + 30_000, value })
+  return value
 }

@@ -4,4 +4,4 @@ import { useRoute } from 'vue-router'
 import { resource } from '../report-categories.resource'
 const route = useRoute('master-report-categories-detail')
 </script>
-<template><DetailView v-bind="resource.detail({ id: String(route.params.id) })" title="Kategori Laporan" /></template>
+<template><DetailView :resource="resource" :id="route.params.id" title="Kategori Laporan" /></template>

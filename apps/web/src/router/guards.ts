@@ -1,38 +1,39 @@
 import { loadIdentity } from '@/framework/identity'
 import { savePostLoginRedirect } from '@/utils/post-login-redirect'
 import { getDefaultAuthenticatedRouteLocation } from './navigation'
-import { evaluateResourceRouteAccess, useResourceRuntime, type AccessAdapter } from '@southneuhof/loom'
+import { createResourceRouteAccess, type AccessAdapter, type ResourceRouteRequirement, type ResourceRuntime } from '@southneuhof/loom'
 import type { NavigationGuard } from 'vue-router'
 
 function allowsExtraordinaryRoute(meta: { permission?: string }, access: AccessAdapter): boolean {
   return !meta.permission || access.allows({ operation: 'detail', permission: meta.permission })
 }
 
-/** Enforces ordinary route permission metadata on direct URL entry. */
-export function createPermissionGuard(access?: AccessAdapter): NavigationGuard {
+export function createResourceAccessGuard({ adapters: { access } }: ResourceRuntime, resources: readonly { readonly routeAccess: readonly ResourceRouteRequirement[] }[]): NavigationGuard {
+  const evaluateRoute = createResourceRouteAccess(resources)
   return (to) => {
-    const adapter = access ?? useResourceRuntime().adapters.access
-    const routeAccess = typeof to.name === 'string' ? evaluateResourceRouteAccess(to.name, adapter) : undefined
-    const allowed = routeAccess ?? allowsExtraordinaryRoute(to.meta, adapter)
+    const routeAccess = typeof to.name === 'string' ? evaluateRoute(to.name, access) : undefined
+    const allowed = routeAccess ?? allowsExtraordinaryRoute(to.meta, access)
     return allowed ? true : ((getDefaultAuthenticatedRouteLocation() ?? { path: '/' }) as never)
   }
 }
 
 export function createAuthGuard(): NavigationGuard {
   return async (to) => {
-    const isHome = to.path === '/'
-    const needsIdentity = isHome || to.name === 'auth-login' || Boolean(to.meta.requiresAuth)
+    const needsIdentity = to.path === '/' || to.name === 'auth-login' || Boolean(to.meta.requiresAuth)
     if (!needsIdentity) return true
 
     let authenticated = false
     try {
       authenticated = Boolean(await loadIdentity())
     } catch (_) {
-      return isHome ? { name: 'map' } : true
+      // Keep the current route when the server is unavailable. Do not turn a
+      // valid server session into an anonymous browser state.
+      return true
     }
 
-    if (isHome) {
-      return (authenticated ? getDefaultAuthenticatedRouteLocation() : null) ?? { name: 'map' }
+    if (to.path === '/') {
+      if (!authenticated) return { name: 'map' }
+      return getDefaultAuthenticatedRouteLocation() ?? true
     }
 
     if (authenticated && to.name === 'auth-login') {

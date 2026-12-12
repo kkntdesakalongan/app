@@ -1,9 +1,9 @@
 import { ref, shallowRef } from 'vue'
-import { parseHonoResponse, type HonoResponseOf } from '@/framework/hono'
+import { api, ApiError } from '@/framework/api'
 import { permissions } from '@/stores/permissions'
-import { rpc } from '@/framework/rpc'
 
-export type OrgIdentity = HonoResponseOf<typeof rpc.me.$get, 200>['data']
+const fetchIdentity = api.record('/me')
+export type OrgIdentity = NonNullable<Awaited<ReturnType<typeof fetchIdentity>>>
 export type IdentityStatus = 'unknown' | 'authenticated' | 'anonymous' | 'failed'
 
 export const identity = shallowRef<OrgIdentity | null>(null)
@@ -31,21 +31,20 @@ export function loadIdentity(): Promise<OrgIdentity | null> {
   const requestToken = {}
   const request = (async () => {
     try {
-      const response = await rpc.me.$get()
-      if (response.status === 401) {
+      const profile = await fetchIdentity()
+      if (!profile) throw new Error('Identity could not be loaded.')
+      if (requestRevision !== revision) return identity.value
+
+      identity.value = profile
+      identityStatus.value = 'authenticated'
+      identityError.value = undefined
+      permissions().build(profile.permissions)
+      return profile
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
         if (requestRevision === revision) setAnonymous()
         return null
       }
-
-      const payload = await parseHonoResponse<typeof rpc.me.$get>(response)
-      if (requestRevision !== revision) return identity.value
-
-      identity.value = payload.data
-      identityStatus.value = 'authenticated'
-      identityError.value = undefined
-      permissions().build(payload.data.permissions)
-      return payload.data
-    } catch (error) {
       if (requestRevision === revision) {
         identity.value = null
         identityStatus.value = 'failed'

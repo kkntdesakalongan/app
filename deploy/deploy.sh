@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
     source "$root/web.env"
     set +a
   fi
-  VITE_API_URL=/ pnpm build
+  VITE_API_URL=/api pnpm build
 )
 set -a
 source "$root/app.env"

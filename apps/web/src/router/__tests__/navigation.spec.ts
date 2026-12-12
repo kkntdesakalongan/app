@@ -1,46 +1,28 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { getDefaultAuthenticatedRouteLocation, resolvePostLoginRoute } from '../navigation'
 
-const mocks = vi.hoisted(() => ({
-  canPermission: vi.fn(),
-}))
+beforeEach(() => setActivePinia(createPinia()))
 
-vi.mock('@/stores/permissions', () => ({ permissions: () => ({ can: mocks.canPermission }) }))
-
-import { getDefaultAuthenticatedRouteLocation, getFirstAccessibleRouteName, resolvePostLoginRoute } from '../navigation'
-
-describe('navigation helpers', () => {
-  beforeEach(() => {
-    mocks.canPermission.mockReset()
-    mocks.canPermission.mockImplementation((permission: string) => permission === 'view-users' || permission === 'view-dashboard')
-  })
-
-  it('returns first manifest entrypoint, including explicit public actions', () => {
-    mocks.canPermission.mockImplementation((permission: string) => permission === 'view-users')
-
-    expect(getFirstAccessibleRouteName()).toBe('dashboard')
+describe('post-login navigation', () => {
+  it('uses the public dashboard with an empty permission set', () => {
     expect(getDefaultAuthenticatedRouteLocation()).toEqual({ name: 'dashboard' })
   })
 
-  it('keeps public dashboard available when no persisted grant exists', () => {
-    mocks.canPermission.mockReturnValue(false)
-
-    expect(getFirstAccessibleRouteName()).toBe('dashboard')
-    expect(getDefaultAuthenticatedRouteLocation()).toEqual({ name: 'dashboard' })
-  })
-
-  it('prefers stored post-login redirect and falls back when redirect is invalid', () => {
-    mocks.canPermission.mockImplementation((permission: string) => permission === 'view-dashboard')
-
-    const router = {
-      resolve: (path: string) => {
-        if (path === '/settings/users') return { matched: [{}], name: 'settings-users', path }
-        if (path === '/') return { matched: [{}], name: 'root', path }
-        return { matched: [], name: undefined, path }
-      },
-    } as any
-
+  it('restores an existing destination and falls back for invalid or login destinations', () => {
+    const Page = { render: () => null }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/settings/users', name: 'settings-users', component: Page },
+        { path: '/auth/login', name: 'auth-login', component: Page },
+        { path: '/', component: Page },
+        { path: '/:pathMatch(.*)*', name: 'not-found', component: Page },
+      ],
+    })
     expect(resolvePostLoginRoute(router, '/settings/users')).toBe('/settings/users')
-    expect(resolvePostLoginRoute(router, '/missing')).toEqual({ name: 'dashboard' })
+    expect(resolvePostLoginRoute(router, '/auth/login')).toEqual({ name: 'dashboard' })
     expect(resolvePostLoginRoute(router, '/')).toEqual({ name: 'dashboard' })
   })
 })

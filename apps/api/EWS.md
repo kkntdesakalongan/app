@@ -1,6 +1,6 @@
 # EWS WebSocket
 
-- Endpoint: `ws(s)://<host>/api/public/ews/ws`
+- Endpoint: `ws(s)://<host>/public/ews/ws`
 - Access: Public
 - Data source: [EWS map](https://earlywarning-datacenter.net/?halaman=map)
 

@@ -55,7 +55,8 @@ export function redactSecrets(text) {
 }
 
 export { databaseIdentity } from '../apps/api/scripts/test-target.mjs'
-import { databaseIdentity } from '../apps/api/scripts/test-target.mjs'
+import { checkE2eTarget, databaseIdentity } from '../apps/api/scripts/test-target.mjs'
+import { headBucket } from '../apps/api/src/storage/s3.ts'
 
 export function identityLine(identity) {
   if (!identity) return 'unknown target'
@@ -178,31 +179,6 @@ export function checkTestTarget({ apiRoot, env = process.env }) {
     }
   }
   return { target, configuration }
-}
-
-export function checkE2eTarget({ apiRoot, env = process.env }) {
-  const e2ePath = resolve(apiRoot, '.env.e2e')
-  if (!existsSync(e2ePath)) throw new Error('apps/api/.env.e2e is missing. Run pnpm setup:local, then edit the file.')
-  const shared = existsSync(resolve(apiRoot, '.env')) ? parseEnv(readFileSync(resolve(apiRoot, '.env'), 'utf8')) : {}
-  const overrides = parseEnv(readFileSync(e2ePath, 'utf8'))
-  const effective = { ...shared, ...overrides }
-  for (const key of ['CARTA_DATABASE_PURPOSE', 'CARTA_E2E_DATABASE_NAME', 'S3_BUCKET']) {
-    if (!overrides[key]?.trim() && !effective[key]?.trim()) {
-      throw new Error(`apps/api/.env.e2e must explicitly declare ${key}.`)
-    }
-    if (env[key] !== undefined && env[key] !== effective[key]) {
-      throw new Error(`The effective ${key} differs from apps/api/.env.e2e. Remove the inherited override.`)
-    }
-  }
-  if (effective.CARTA_DATABASE_PURPOSE !== 'e2e') {
-    throw new Error('CARTA_DATABASE_PURPOSE must be e2e for the E2E target.')
-  }
-  if (!effective.DATABASE_URL?.trim()) throw new Error('The E2E target must declare DATABASE_URL in apps/api/.env.e2e.')
-  const target = databaseIdentity(effective.DATABASE_URL)
-  if (target.database !== effective.CARTA_E2E_DATABASE_NAME) {
-    throw new Error('The E2E database must match CARTA_E2E_DATABASE_NAME.')
-  }
-  return { target, bucket: effective.S3_BUCKET, purpose: effective.CARTA_DATABASE_PURPOSE, configuration: effective }
 }
 
 function createProbeTracker(probes) {
@@ -376,7 +352,12 @@ export async function preflight(needs, { root = scriptRoot(), env = process.env,
       try {
         const head = probes.headBucket
           ? () => probes.headBucket({ bucket: e2e.bucket, endpoint: configuration.S3_ENDPOINT, tracker, kind: 's3' })
-          : () => realBucketHead({ bucket: e2e.bucket, configuration, tracker })
+          : () => headBucket({
+            bucket: e2e.bucket,
+            endpoint,
+            accessKey: configuration.S3_ACCESS_KEY.trim(),
+            secretKey: configuration.S3_SECRET_KEY.trim(),
+          }, AbortSignal.timeout(PROBE_TIMEOUT_MS))
         await head()
         results.push(pass('storage', `e2e bucket ${e2e.bucket}`))
       } catch (error) {
@@ -448,37 +429,6 @@ async function resolveChromiumExecutable({ tracker } = {}) {
   tracker?.track?.('chromium', executable)
   statSync(executable)
   return executable
-}
-
-async function realBucketHead({ bucket, configuration, tracker }) {
-  let S3Client = null
-  let HeadBucketCommand = null
-  try {
-    ;({ S3Client, HeadBucketCommand } = await import('@aws-sdk/client-s3'))
-  } catch {
-    try {
-      const require = createRequire(resolve(scriptRoot(), 'apps/api/package.json'))
-      ;({ S3Client, HeadBucketCommand } = require('@aws-sdk/client-s3'))
-    } catch {
-      S3Client = null
-    }
-  }
-  if (!S3Client || !HeadBucketCommand) throw new Error('The S3 client is missing. Run pnpm install.')
-  const client = new S3Client({
-    endpoint: configuration.S3_ENDPOINT,
-    forcePathStyle: true,
-    region: 'us-east-1',
-    credentials: {
-      accessKeyId: configuration.S3_ACCESS_KEY,
-      secretAccessKey: configuration.S3_SECRET_KEY,
-    },
-  })
-  tracker?.track?.('s3', client)
-  try {
-    await client.send(new HeadBucketCommand({ Bucket: bucket }))
-  } finally {
-    client.destroy()
-  }
 }
 
 export function formatResults({ needs, results }) {

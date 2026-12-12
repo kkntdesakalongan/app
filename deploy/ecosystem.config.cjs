@@ -1,6 +1,7 @@
 module.exports = {
   apps: [{
     name: 'kknkalongan-api',
+    env: { API_BASE_PATH: '/api' },
     cwd: '/opt/kknkalongan/current/apps/api',
     script: '/opt/kknkalongan/current/apps/api/dist/server.mjs',
     interpreter: '/usr/local/bin/node',

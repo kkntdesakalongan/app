@@ -47,7 +47,6 @@ export const authorizationModules = [
     { code: "update-disaster-reports", name: "Update Disaster reports", description: "Update disaster reports.", targetType: "global", active: true },
     { code: "delete-disaster-reports", name: "Delete Disaster reports", description: "Delete disaster reports.", targetType: "global", active: true },
   ] },
-
   {
     code: "users",
     name: "Users",

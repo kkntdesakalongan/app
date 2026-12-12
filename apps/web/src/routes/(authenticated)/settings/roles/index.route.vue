@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ListView } from '@southneuhof/loom'
-import { roles } from './roles.resource'
+import { roles as resource } from './roles.resource'
 </script>
 
 <template>
-  <ListView v-bind="roles.list()" title="Peran" />
+  <ListView :resource="resource" title="Roles" />
 </template>

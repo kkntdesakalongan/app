@@ -1,12 +1,13 @@
-import { defineComponent, h, type PropType } from 'vue'
-import type { AssetValue, DisplayRendererRegistriesInput } from '@southneuhof/loom'
-import Chip from '@southneuhof/loom/components/base/Chip.vue'
-import ImagePreviewMulti from '@southneuhof/loom/components/base/ImagePreviewMulti.vue'
 import LocationDisplay from '@/components/maps/LocationDisplay.vue'
-import FileComponent from '@southneuhof/loom/components/utils/FileComponent.vue'
+import { defineComponent, h, type PropType, type VNode } from 'vue'
+import { FileComponent, ImagePreviewMulti, StatusChip, type AssetValue, type DisplayRendererRegistriesInput } from '@southneuhof/loom'
 
 type ChipColor = 'primary' | 'secondary' | 'tertiary' | 'warning' | 'error' | 'info' | 'success' | 'neutral'
-type ChipOption = { color?: ChipColor; label?: string }
+type ChipOption = {
+  color?: ChipColor
+  label?: string
+  variant?: InstanceType<typeof StatusChip>['$props']['variant']
+}
 
 const chipRenderer = defineComponent({
   name: 'AppDisplayChipRenderer',
@@ -17,18 +18,12 @@ const chipRenderer = defineComponent({
       default: () => ({}),
     },
   },
-  setup(props) {
+  setup(props): () => VNode {
     return () => {
       const option = props.options[String(props.value)]
-      return h(Chip, { color: option?.color ?? null }, () => option?.label ?? String(props.value ?? '-'))
+      return h(StatusChip, { color: option?.color ?? null, variant: option?.variant }, () => option?.label ?? String(props.value ?? '-'))
     }
   },
-})
-
-const textBlockRenderer = defineComponent({
-  name: 'AppDisplayTextBlockRenderer',
-  props: { value: { type: null, default: undefined } },
-  setup: (props) => () => h('div', { class: 'whitespace-pre-wrap' }, String(props.value ?? '-')),
 })
 
 const imageRenderer = defineComponent({
@@ -78,11 +73,10 @@ const arrayRenderer = defineComponent({
   },
 })
 
-declare module '@southneuhof/loom/renderers/displayContracts' {
+declare module '@southneuhof/loom/renderers' {
   interface DisplayRendererComponents {
     location: typeof LocationDisplay
     chip: typeof chipRenderer
-    html: typeof textBlockRenderer
     image: typeof imageRenderer
     file: typeof fileRenderer
     'array-clauses': typeof arrayRenderer
@@ -92,7 +86,6 @@ declare module '@southneuhof/loom/renderers/displayContracts' {
 export const appDisplayRenderers = {
   location: LocationDisplay,
   chip: chipRenderer,
-  html: textBlockRenderer,
   image: imageRenderer,
   file: fileRenderer,
   'array-clauses': arrayRenderer,

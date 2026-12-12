@@ -6,13 +6,12 @@ import { computed, onMounted, onBeforeUnmount, onErrorCaptured, ref, watch } fro
 import { useColorPreference } from './stores/colorpreference'
 import { Toaster } from 'vue-sonner'
 import config from './config'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import Spinner from '@southneuhof/loom/components/base/Spinner.vue'
-import { reloadPage } from './reload'
-import { errorMessage as getErrorMessage } from './framework/adapters/data/normalize'
+import { Button } from '@southneuhof/loom-m3-vue'
+import { errorMessage as getErrorMessage } from './utils/error-message'
 import { identityError, identityStatus } from './framework/identity'
-import { setPageReadinessError } from '@southneuhof/loom'
+import { Icon, LoadingState, type createPageReadiness } from '@southneuhof/loom'
+
+const { readiness } = defineProps<{ readiness: ReturnType<typeof createPageReadiness> }>()
 
 const error = ref<Error | null>(null)
 const identityFailed = computed(() => identityStatus.value === 'failed')
@@ -22,7 +21,7 @@ const router = useRouter()
 watch(
   identityFailed,
   (failed) => {
-    if (failed) setPageReadinessError()
+    if (failed) readiness.fail()
   },
   { immediate: true }
 )
@@ -35,10 +34,14 @@ function goBack() {
   router.back()
 }
 
+function reloadPage() {
+  window.location.reload()
+}
+
 onErrorCaptured((err, instance, info) => {
   console.error('App error:', err, instance, info)
   error.value = err
-  setPageReadinessError(err)
+  readiness.fail(err)
   return false
 })
 
@@ -66,13 +69,13 @@ onBeforeUnmount(() => {
           <div class="flex flex-row items-center gap-2">
             <Button type="button" @click="goBack" variant="text">
               Go Back
-              <template #icon>
+              <template #leading>
                 <Icon name="arrow-left" class="ml-2" />
               </template>
             </Button>
             <Button type="button" @click="reloadPage">
               Reload
-              <template #icon>
+              <template #leading>
                 <Icon name="refresh" class="ml-2" />
               </template>
             </Button>
@@ -82,9 +85,7 @@ onBeforeUnmount(() => {
       <Suspense v-else :timeout="0">
         <RouterView />
         <template #fallback>
-          <div class="flex min-h-[var(--app-content-height)] items-center justify-center">
-            <Spinner />
-          </div>
+          <LoadingState class="min-h-[var(--app-content-height)]" />
         </template>
       </Suspense>
     </div>

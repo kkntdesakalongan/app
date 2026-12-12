@@ -1,3 +1,4 @@
 import { detail } from '@southneuhof/sprindle'
 import { requirePermission } from '../../../../../identity'
-export const GET = detail({ authorize: requirePermission('detail-map-pins') })
+
+export const GET = detail({ ...requirePermission('detail-map-pins') })

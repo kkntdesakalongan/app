@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { gisStyle } from './gisStyles'
 import { GisRasterTiles, type GisOverlay } from './gisRasterTiles'
 const props = defineProps<{ overlay: GisOverlay; code: string }>()

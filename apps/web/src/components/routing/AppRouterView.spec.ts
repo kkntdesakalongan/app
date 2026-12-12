@@ -293,7 +293,7 @@ describe('AppRouterView', () => {
     await settle()
 
     expect(loadingStarted).toHaveBeenCalledTimes(1)
-    expect(host.querySelector('svg.spinner')).not.toBeNull()
+    expect(host.querySelector('[role="progressbar"]')).not.toBeNull()
     expect(host.querySelector('[data-route-default="case-list"]')).toBeNull()
     expect(host.querySelector('[data-route="loading-case"]')).toBeNull()
 

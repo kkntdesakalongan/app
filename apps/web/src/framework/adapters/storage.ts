@@ -1,71 +1,23 @@
 import type { UploadContext, UploadProgress } from '@southneuhof/loom'
-import { storedAssetSchema, type StoredAsset } from '@southneuhof/api/src/schema.ts'
-import { rpc } from '../rpc'
+import { api } from '../api'
 
-type SignedUpload = {
-  asset: StoredAsset
-  uploadUrl: string
-  method: 'PUT'
-  headers: Record<string, string>
-}
-
-export type StoredFolder = {
-  id: string
-  parentId: string | null
-  kind: 'folder'
-  name: string
-}
-
-export type StoredFile = StoredAsset | StoredFolder
-
-function responseMessage(payload: unknown, fallback: string) {
-  if (!payload || typeof payload !== 'object') return fallback
-  const record = payload as Record<string, unknown>
-  const message = typeof record.message === 'string' ? record.message : typeof record.error === 'string' ? record.error : undefined
-  return message ? message.slice(0, 200) : fallback
-}
-
-function parseSignedUpload(data: unknown): SignedUpload | null {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
-  const signed = data as Record<string, unknown>
-  const asset = storedAssetSchema.safeParse(signed.asset)
-  if (
-    !asset.success ||
-    typeof signed.uploadUrl !== 'string' ||
-    !signed.uploadUrl ||
-    signed.method !== 'PUT' ||
-    !signed.headers ||
-    typeof signed.headers !== 'object' ||
-    Array.isArray(signed.headers) ||
-    !Object.values(signed.headers).every((value) => typeof value === 'string')
-  )
-    return null
-  return {
-    asset: asset.data,
-    uploadUrl: signed.uploadUrl,
-    method: 'PUT',
-    headers: signed.headers as Record<string, string>,
-  }
-}
+const signedUploadSchema = api.recordSchema('/files/presigned-url', 'POST')
+export const storedAssetSchema = signedUploadSchema.shape.asset
+export type StoredAsset = ReturnType<typeof storedAssetSchema.parse>
+type SignedUpload = ReturnType<typeof signedUploadSchema.parse>
+const loadFiles = api.collection('/files')
 
 async function presign(file: File, signal?: AbortSignal): Promise<SignedUpload> {
-  const response = await rpc.files['presigned-url'].$post(
-    {
-      json: {
+  return signedUploadSchema.parse(
+    await api.call('POST', '/files/presigned-url', {
+      body: {
         filename: file.name,
         contentType: file.type || 'application/octet-stream',
         size: file.size,
       },
-    },
-    { init: { signal } }
+      signal,
+    })
   )
-  const payload = await response.json().catch(() => undefined)
-  if (!response.ok) throw new Error(responseMessage(payload, 'File upload could not be prepared.'))
-
-  const data = payload && typeof payload === 'object' && 'data' in payload ? payload.data : undefined
-  const signed = parseSignedUpload(data)
-  if (!signed) throw new Error('File upload configuration is invalid.')
-  return signed
 }
 
 function uploadWithFetch(file: File, signed: SignedUpload, signal?: AbortSignal) {
@@ -138,27 +90,10 @@ export async function uploadFile(file: File, context: UploadContext = {}): Promi
   return signed.asset
 }
 
-export async function listFiles(prefix: string, signal?: AbortSignal): Promise<StoredFile[]> {
-  const response = await rpc.files.$get({ query: { prefix } }, { init: { signal } })
-  const payload = await response.json().catch(() => undefined)
-  if (!response.ok) throw new Error(responseMessage(payload, 'Files could not be loaded.'))
-  const data = payload && typeof payload === 'object' && 'data' in payload ? payload.data : undefined
-  if (!Array.isArray(data)) throw new Error('File list response is invalid.')
-  return data.flatMap((entry): StoredFile[] => {
-    if (entry && typeof entry === 'object' && !Array.isArray(entry) && (entry as Record<string, unknown>).kind === 'folder') {
-      const folder = entry as Record<string, unknown>
-      if (typeof folder.id === 'string' && typeof folder.parentId === 'string' && typeof folder.name === 'string') {
-        return [{ id: folder.id, parentId: folder.parentId, kind: 'folder' as const, name: folder.name }]
-      }
-      return []
-    }
-    const asset = storedAssetSchema.safeParse(entry)
-    return asset.success ? [asset.data] : []
-  })
+export async function listFiles(prefix: string, signal?: AbortSignal) {
+  return (await loadFiles({ query: {}, searchParameters: { prefix }, signal })).data
 }
 
 export async function deleteFile(key: string, signal?: AbortSignal) {
-  const response = await rpc.files.object.$delete({ json: { key } }, { init: { signal } })
-  const payload = await response.json().catch(() => undefined)
-  if (!response.ok) throw new Error(responseMessage(payload, 'File could not be deleted.'))
+  await api.call('DELETE', '/files/object', { body: { key }, signal })
 }

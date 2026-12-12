@@ -1,28 +1,24 @@
-import { z } from 'zod/v4'
-import { createHonoResourceActions } from '@/framework/hono'
-import { collectionQueryFields } from '@/framework/hono/collectionQuery'
-import { rpc } from '@/framework/rpc'
-import { gisFeatureCollectionSchema, isGisTileDataset } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
-import type { RecordIdentity } from '@southneuhof/loom'
-export const actions = createHonoResourceActions(rpc['gis-data'], { querySchema: z.object(collectionQueryFields) })
+import { gisFeatureCollectionSchema, isGisTileDataset } from '@kalongan/gis'
+import { api } from '@/framework/api'
 
-export async function uploadGisSource(id: RecordIdentity, source: File) {
+const update = api.mutate('PATCH', '/gis-data/update/{id}')
+
+export async function uploadGisSource(id: string, source: File) {
+  const params = { path: { id } }
   const filename = source.name
-  if (typeof id === 'string' && isGisTileDataset(id)) {
-    const signed = await rpc['gis-data']['tile-upload'][':id'].$post({ param: { id }, json: { filename } })
-    if (!signed.ok) throw new Error('Pengunggahan arsip PMTiles tidak dapat disiapkan.')
-    const { url, key } = z.object({ url: z.url(), key: z.string().min(1) }).parse(await signed.json())
+  if (isGisTileDataset(id)) {
+    const { url, key } = await api.call('POST', '/gis-data/tile-upload/{id}', { params, body: { filename } })
     const uploaded = await fetch(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/octet-stream', 'If-None-Match': '*' },
       body: source,
     })
     if (!uploaded.ok) throw new Error('Arsip PMTiles tidak dapat diunggah.')
-    return actions.update(id, { filename, tileKey: key })
+    return update({ params, body: { filename, tileKey: key } })
   }
   if (source.size < 4_000_000) {
     const data = gisFeatureCollectionSchema.parse(JSON.parse(await source.text()))
-    return actions.update(id, { filename, data })
+    return update({ params, body: { filename, data } })
   }
   const compressed = source.stream().pipeThrough(new CompressionStream('gzip'))
   const blob = await new Response(compressed).blob()
@@ -35,5 +31,5 @@ export async function uploadGisSource(id: RecordIdentity, source: File) {
     }
     reader.readAsDataURL(blob)
   })
-  return actions.update(id, { filename, gzipBase64 })
+  return update({ params, body: { filename, gzipBase64 } })
 }

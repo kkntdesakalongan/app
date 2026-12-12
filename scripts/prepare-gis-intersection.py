@@ -28,7 +28,7 @@ DATASETS = {
     "INTERSECTION11_DONE.zip": "intersection-11",
     "INTERSECTION13_DONE.zip": "intersection-13",
 }
-PALETTE = Path(__file__).resolve().parents[1] / "apps/api/gis-land-use-palette.json"
+PALETTE = Path(__file__).resolve().parents[1] / "packages/kalongan-gis/src/gis-land-use-palette.json"
 MISSING = "Tidak tersedia"
 MIN_ZOOM = 14
 MAX_ZOOM = 19

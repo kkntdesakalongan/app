@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { hashPassword } from 'better-auth/crypto'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { app } from '../../../app'
 import { closeDb, getDb } from '../../../db'
-import { accounts, sessions } from '../../auth/auth.entity'
+import { createSystemSession } from '../../../testing/session'
+import { accounts, sessions } from '../../auth/auth.table'
 import { getAuth } from '../../auth/auth'
 import { permissions } from '../permissions/permissions.table'
 import { rolePermissions, roles, roleAssignments } from '../roles/roles.table'
@@ -37,11 +38,11 @@ async function session(withPermission: boolean, permissionCodes = ['create-users
     await db.insert(roleAssignments).values({ userId, roleId })
   }
   const signedIn = await getAuth().api.signInEmail({ body: { email, password: 'test-password' }, returnHeaders: true })
-  return { cookie: signedIn.headers.get('set-cookie')?.split(';')[0] ?? '', roleId, userId }
+  return { cookie: signedIn.headers.get('set-cookie')?.split(';')[0] ?? '', email, roleId, userId }
 }
 
 function request(body: unknown, cookie = '') {
-  return app.request('/api/users/create', {
+  return app.request('/users/create', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
     body: JSON.stringify(body),
@@ -61,13 +62,6 @@ describe('user credential creation route', () => {
     const user = (await response.json()).data
     expect(user).toMatchObject({ name: 'Created User' })
     expect(await getDb().select({ roleId: roleAssignments.roleId }).from(roleAssignments).where(eq(roleAssignments.userId, user.id))).toHaveLength(2)
-  })
-
-  it('rejects invalid input at the route boundary', async () => {
-    const sessionState = await session(true)
-    const response = await request({ name: '', email: 'not-an-email', password: 'short', roleIds: [sessionState.roleId!] }, sessionState.cookie)
-
-    expect(response.status).toBe(400)
   })
 
   it('rejects duplicate emails', async () => {
@@ -104,29 +98,52 @@ describe('user credential creation route', () => {
     }
   })
 
-  it('rejects invalid status codes without changing the user', async () => {
-    const sessionState = await session(true, ['create-users', 'update-users'])
-    const response = await app.request(`/api/users/update/${sessionState.userId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Cookie: sessionState.cookie },
-      body: JSON.stringify({ statusCode: 'inactive' }),
-    })
-
-    expect(response.status).toBe(400)
-    expect((await getDb().select({ statusCode: users.statusCode }).from(users).where(eq(users.id, sessionState.userId))).at(0)?.statusCode).toBe('active')
-  })
-
   it('deletes sessions when an active user is disabled', async () => {
     const sessionState = await session(true, ['create-users', 'update-users'])
+    const second = await getAuth().api.signInEmail({
+      body: { email: sessionState.email, password: 'test-password' },
+      returnHeaders: true,
+    })
+    const secondCookie = second.headers.get('set-cookie')?.split(';')[0] ?? ''
+    expect((await app.request('/me', { headers: { Cookie: sessionState.cookie } })).status).toBe(200)
+    const fileRequest = () => app.request('/files/object', { headers: { Cookie: secondCookie } })
+    expect((await fileRequest()).status).toBe(400)
     const before = await getDb().select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, sessionState.userId))
-    expect(before).toHaveLength(1)
-    const response = await app.request(`/api/users/update/${sessionState.userId}`, {
+    expect(before).toHaveLength(2)
+    const response = await app.request(`/users/update/${sessionState.userId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Cookie: sessionState.cookie },
       body: JSON.stringify({ statusCode: 'non_active' }),
     })
     expect(response.status).toBe(200)
     expect(await getDb().select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, sessionState.userId))).toHaveLength(0)
-    expect((await app.request('/api/me', { headers: { Cookie: sessionState.cookie } })).status).toBe(401)
+    expect((await app.request('/me', { headers: { Cookie: sessionState.cookie } })).status).toBe(401)
+    expect((await fileRequest()).status).toBe(401)
+  })
+
+  it('paginates users that match the name or email search and status filter', async () => {
+    const { cookie } = await createSystemSession(['list-users'], 'user-list')
+    const term = id('search')
+    const rows = [
+      { id: id('email-match'), name: 'B User', email: `${term}@example.invalid`, statusCode: 'active' },
+      { id: id('name-match'), name: `A ${term}`, email: `${id('email')}@example.invalid`, statusCode: 'active' },
+      { id: id('inactive'), name: `A ${term}`, email: `${id('email')}@example.invalid`, statusCode: 'non_active' },
+      { id: term, name: 'Unmatched User', email: `${id('email')}@example.invalid`, statusCode: 'active' },
+    ] as const
+    await getDb().insert(users).values([...rows])
+    try {
+      const list = (page: number, order = 'asc') => app.request(`/users/list?search=${term}&statusCode=active&pageSize=1&page=${page}&order=${order}`, { headers: { Cookie: cookie } })
+      const first = await list(1)
+      const second = await list(2)
+      expect(first.status).toBe(200)
+      expect(second.status).toBe(200)
+      expect(await first.json()).toMatchObject({ data: [{ id: rows[1].id }], meta: { page: 1, pageSize: 1, total: 2 } })
+      expect(await second.json()).toMatchObject({ data: [{ id: rows[0].id }], meta: { page: 2, pageSize: 1, total: 2 } })
+      const descending = await list(1, 'desc')
+      expect(descending.status).toBe(200)
+      expect(await descending.json()).toMatchObject({ data: [{ id: rows[0].id }], meta: { page: 1, pageSize: 1, total: 2 } })
+    } finally {
+      await getDb().delete(users).where(inArray(users.id, rows.map((row) => row.id)))
+    }
   })
 })

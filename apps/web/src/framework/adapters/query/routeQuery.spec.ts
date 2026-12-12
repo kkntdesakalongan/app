@@ -34,10 +34,12 @@ describe('route query adapter', () => {
     expect(router.currentRoute.value.query).toEqual({ 'roles.page': '3', 'roles.search': 'admin' })
   })
 
-  it('preserves unrelated and sibling query parameters', () => {
-    const merged = mergeNamespace({ tab: 'summary', 'victims.page': '4', 'roles.page': '1' }, 'roles', { page: 2 })
+  it('preserves repeated parameters, bare flags, and sibling table state', async () => {
+    const router = await createTestRouter('/roles?tab=summary&tab=history&flag&users.page=4&roles.page=1')
+    createRouteQueryAdapter(router).write('roles', { page: 2 })
+    await settle()
 
-    expect(merged).toEqual({ tab: 'summary', 'victims.page': '4', 'roles.page': '2' })
+    expect(router.currentRoute.value.query).toEqual({ tab: ['summary', 'history'], flag: null, 'users.page': '4', 'roles.page': '2' })
   })
 
   it('drops empty values instead of writing blank parameters', () => {

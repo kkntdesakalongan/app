@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import logo from '@/assets/corporate/assets/app-logo.svg'
+import { defineForm, Form, Icon } from '@southneuhof/loom'
+import { Button, IconButton } from '@southneuhof/loom-m3-vue'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { defineForm, Form } from '@southneuhof/loom'
-import { createHonoResourceActions } from '@/framework/hono'
-import { rpc } from '@/framework/rpc'
-import { reportFormSchema, reportPayload, reportLocationField } from '@/routes/(authenticated)/disaster-reports/report-form'
-import { categoryField } from '@/routes/(authenticated)/master/report-categories/category-field'
+import { api } from '@/framework/api'
+import { reportFields, reportFormSchema, reportPayload } from '@/routes/(authenticated)/disaster-reports/report-form'
+
+import logo from '@/assets/corporate/assets/app-logo.svg'
+
 const route = useRoute()
 const router = useRouter()
 const returnHref = computed(() => router.resolve({ name: route.query.from === 'dashboard' ? 'dashboard' : 'map' }).href)
@@ -19,17 +18,12 @@ async function showSuccess() {
   await nextTick()
   successHeading.value?.focus()
 }
-const api = createHonoResourceActions(rpc.public['disaster-reports'])
+
 const form = defineForm({
   schema: reportFormSchema,
-  fields: {
-    title: { renderer: 'text', label: 'Judul laporan' },
-    description: { renderer: 'textarea', label: 'Keterangan' },
-    categoryId: categoryField,
-    image: { renderer: 'image', label: 'Foto', props: { mode: 'file', maxSize: 5, accept: ['image/png', 'image/jpeg', 'image/webp'] } },
-    location: reportLocationField,
-  },
-  submit: async (value) => api.create(await reportPayload(value)),
+  fields: reportFields,
+  labels: { title: 'Judul laporan', description: 'Keterangan', image: 'Foto' },
+  submit: async (value) => api.call('POST', '/public/disaster-reports/create', { body: await reportPayload(value) }),
 })
 </script>
 <template>
@@ -38,7 +32,7 @@ const form = defineForm({
       <h1 class="text-xl font-bold tracking-tight">Buat Laporan</h1>
       <img :src="logo" class="size-10 shrink-0 object-contain" alt="Logo aplikasi" width="40" height="40" />
     </header>
-    <section v-if="saved" class="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+    <section v-if="saved" role="status" class="flex flex-1 flex-col items-center justify-center gap-4 text-center">
       <span class="flex size-24 items-center justify-center rounded-full bg-primary-container text-6xl text-on-primary-container" aria-hidden="true">
         <Icon name="check" size="6xl" />
       </span>
@@ -66,9 +60,9 @@ const form = defineForm({
             <div />
           </div>
           <div class="intake-actions mx-auto flex max-w-2xl flex-row items-center gap-2">
-            <Button type="button" kind="icon" variant="tonal" ariaLabel="Batal dan kembali" :href="returnHref" :disabled="actions.submitPending">
-              <template #icon><Icon name="arrow-left" /></template>
-            </Button>
+            <IconButton variant="tonal" ariaLabel="Batal dan kembali" :href="returnHref" :disabled="actions.submitPending">
+              <Icon name="arrow-left" />
+            </IconButton>
             <Button type="submit" class="min-w-0 flex-1" :disabled="actions.submitPending || actions.inputPending || actions.postWriteError !== undefined">
               {{ actions.submitting ? 'Mengirim…' : 'Kirim laporan' }}
             </Button>
@@ -110,7 +104,7 @@ const form = defineForm({
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgb(var(--md-sys-color-surface-container-lowest) / 0.92), rgb(var(--md-sys-color-surface-container-lowest) / 0));
+  background: linear-gradient(to top, color-mix(in srgb, var(--md-sys-color-surface-container-lowest) 92%, transparent), transparent);
 }
 .intake-blur > div {
   inset: 0;
@@ -144,7 +138,7 @@ const form = defineForm({
 @media (prefers-reduced-transparency: reduce) {
   .intake-blur {
     height: var(--intake-dock-height);
-    background: rgb(var(--md-sys-color-surface-container-lowest));
+    background: var(--md-sys-color-surface-container-lowest);
   }
   .intake-blur::after {
     display: none;

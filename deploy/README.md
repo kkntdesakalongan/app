@@ -1,6 +1,6 @@
 # Server deployment
 
-A push starts the Deploy workflow on the `kknkalongan` self-hosted runner. The workflow builds the pushed commit, applies database migrations, and restarts the API. It seeds the database only on the first deployment. Pushes to any branch can deploy that branch.
+A push to main starts the Deploy workflow on the `kknkalongan` self-hosted runner. The workflow builds the pushed commit, applies database migrations, and restarts the API. It seeds the database only on the first deployment. The web app and the PM2 process use the same `/api` prefix. Keep the prefix on requests that nginx sends to the API.
 
 PM2 runs the API as the `ubuntu` user and restores it at boot. Use `ssh kknkalongan 'pm2 status'` to check it and `ssh kknkalongan 'pm2 logs kknkalongan-api'` to read its logs. PostgreSQL, MinIO, and nginx use systemd.
 

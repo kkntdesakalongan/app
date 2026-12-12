@@ -8,6 +8,7 @@ export function fileRouteOptions(navigation: readonly NavigationModule[]): Optio
   return {
     routesFolder: 'src/routes',
     extensions: ['.route.vue', '.layout.vue'],
+    importMode: (file) => (file.includes('/(public)/') ? 'sync' : 'async'),
     dts: 'src/route-map.d.ts',
     getRouteName: staticRouteName,
     beforeWriteFiles(root) {

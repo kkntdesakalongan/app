@@ -1,20 +1,19 @@
 # Agent rules
 
-- Use ASD-STE100 Simplified Technical English.
-- DO NOT WRITE ANY COMMENTS in your code implementation.
-- Make sure each code that you write justifies itself.
-- Make sure each test that you write justifies itself. Tautological tests ARE BANNED.
-- Keep changes within the user request and preserve unrelated work.
-- Prefer existing code and the smallest change that meets the requirement.
-- Use `$verify-carta-module` to select proof for application modules and `$test-audit` before writing, changing, or reviewing tests.
-- Implement the current contract. Add no compatibility alias or wrapper unless the user request requires it.
+- Use ASD-STE100 Simplified Technical English. Write no comments in code implementations.
+- Prefer existing code and keep changes minimal and in scope. Every new file or abstraction must justify itself. Preserve unrelated work.
+- Validate data only at external boundaries (HTTP/RPC payloads, Zod user input, browser storage, and dynamic runtime permissions). Trust TypeScript for typed configs and component props.
+- Use standard TypeScript interfaces and generics. Do not add custom conditional-type error-brand wrappers.
+- Keep code flat and smaller when simplifying. Delete dead logic, collapse branches, and use dependency features instead of forwarding wrappers.
+- Justify every test with observable behavior. Tautological tests are banned. Never cast typed APIs with `as any` or `as never` solely to assert throws on type-invalid input.
+- Use [$verify-carta-module](.agents/skills/verify-carta-module/SKILL.md) to select module proof and [$test-audit](.agents/skills/test-audit/SKILL.md) before writing, changing, or reviewing tests.
+- Follow the [Carta HTTP wire protocol](docs/architecture/carta-wire-protocol.md). Generate web types from OpenAPI 3.1.
+- Implement the current contract. Add compatibility aliases or wrappers only when explicitly requested.
 - Change framework packages only when the user request explicitly includes them. Keep unsupported behavior local.
-- For an update from upstream, read [the update procedure](docs/framework-sync.md#update-carta-packages-in-a-project). It defines authorization, local work protection, conflict resolution, and required checks.
-- Use `$carta-audit` for a Sprindle plus Loom framework audit.
-- Use `$carta-module-development` for module work and `$carta-module-design` for initial designs or material contract revisions.
-- Use `$api-conventions` for `apps/api` changes and `$web-ui-surfaces` for `apps/web` UI changes.
-- Read [DESIGN.md](DESIGN.md) before you design, build, or review an `apps/web` page.
-- Read [the resource architecture](docs/resource_system_overhaul/ARCHITECTURE.md)
-before you change Loom resource declarations, author application modules, or
-static resource checks. It defines the current API contract.
+- Follow the [upstream update procedure](docs/framework-sync.md#update-carta-packages-in-a-project) for package pulls, local work protection, conflict resolution, and required checks.
+- Use [$carta-audit](.agents/skills/carta-audit/SKILL.md) for Sprindle and Loom framework audits.
+- Before implementing or reviewing a module (including from `plans/*/design.md`), read [$carta-module-development](.agents/skills/carta-module-development/SKILL.md). Use [$carta-module-design](.agents/skills/carta-module-design/SKILL.md) for initial designs or material contract revisions.
+- Before changing `apps/api`, read [$api-conventions](.agents/skills/api-conventions/SKILL.md).
+- Before changing `apps/web` routes, resources, forms, or pages, read [$web-ui-surfaces](.agents/skills/web-ui-surfaces/SKILL.md) and [DESIGN.md](DESIGN.md).
+- Read the [resource architecture guide](docs/resource_system_overhaul/ARCHITECTURE.md) only when changing `packages/loom` resource internals or `scripts/check-surface-architecture.mjs`. For application modules, use [$web-ui-surfaces](.agents/skills/web-ui-surfaces/SKILL.md) and [packages/loom/CATALOG.md](packages/loom/CATALOG.md).
 - Report failed checks, blocked work, and unverified results.

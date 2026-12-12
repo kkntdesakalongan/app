@@ -1,8 +1,9 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '../src/db'
 import { authorizationModules, type PermissionCode } from '../src/authorization/catalog'
-import { createAuth } from '../src/routes/auth/auth'
-import { accounts } from '../src/routes/auth/auth.entity'
+import { invalidateIdentityCache } from '../src/authorization/identity-cache'
+import { getSignUpAuth } from '../src/routes/auth/auth'
+import { accounts } from '../src/routes/auth/auth.table'
 import { permissions } from '../src/routes/(authenticated)/permissions/permissions.table'
 import { rolePermissions, roleAssignments, roles } from '../src/routes/(authenticated)/roles/roles.table'
 import { users } from '../src/routes/(authenticated)/users/users.table'
@@ -97,13 +98,14 @@ export async function seedAuthorization() {
       target: [rolePermissions.roleId, rolePermissions.permissionId],
       set: { active: true },
     })
+  invalidateIdentityCache()
 }
 
 export async function seedAdministrator(): Promise<string> {
   const db = getDb()
   let admin = (await db.select({ id: users.id }).from(users).where(eq(users.email, seedEmail)).limit(1))[0]
   if (!admin) {
-    const result = await createAuth({ allowSignUp: true }).api.signUpEmail({
+    const result = await getSignUpAuth().api.signUpEmail({
       body: {
         name: 'Carta Administrator',
         email: seedEmail,

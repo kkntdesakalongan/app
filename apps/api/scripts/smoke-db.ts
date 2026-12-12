@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { closeDb, getDb } from '../src/db'
-import { can, resolveIdentity } from '../src/authorization'
+import { resolveIdentity } from '../src/authorization'
 
 const seedEmail = process.env.CARTA_ADMIN_EMAIL ?? process.env.ADS_HK_ADMIN_EMAIL ?? 'admin@example.com'
 
@@ -27,7 +27,7 @@ async function main() {
     if (!identity?.permissions.has('list-roles')) {
       throw new Error('Database smoke check failed: system permission resolution is missing.')
     }
-    if (!(await can(row.admin_id, 'create-users'))) {
+    if (!identity.permissions.has('create-users')) {
       throw new Error('Database smoke check failed: seeded admin is missing create-users.')
     }
   } finally {

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { WriteRefreshError } from '@southneuhof/loom'
+import { describe, expect, it, vi } from 'vitest'
 import { normalizeCollection, normalizeError, normalizeRecord } from './normalize'
 
 describe('web data adapter', () => {
@@ -6,33 +7,19 @@ describe('web data adapter', () => {
     expect(() => normalizeCollection(payload)).toThrow('invalid collection envelope')
   })
 
-  it.each([{ total: -1 }, { page: 0 }, { limit: 0 }, { pageSize: 1.5 }, { totalPage: Infinity }, { total: Number.MAX_SAFE_INTEGER + 1 }, { page: '1' }])(
-    'rejects invalid supplied collection metadata: %j',
-    (meta) => {
-      expect(() => normalizeCollection({ data: [], meta })).toThrow('invalid collection metadata')
-    }
-  )
+  it.each([{ total: -1 }, { page: 0 }, { pageSize: 1.5 }, { total: Number.MAX_SAFE_INTEGER + 1 }, { page: '1' }])('rejects invalid supplied collection metadata: %j', (meta) => {
+    expect(() => normalizeCollection({ data: [], meta: { page: 1, pageSize: 10, total: 12, ...meta } })).toThrow('invalid collection metadata')
+  })
 
   it('rejects a malformed metadata envelope', () => {
     expect(() => normalizeCollection({ data: [], meta: null })).toThrow('invalid collection metadata')
   })
 
   it('retains empty collections and optional metadata without requiring pagination', () => {
-    expect(normalizeCollection([])).toEqual({ data: [] })
-    expect(normalizeCollection({ data: [], total: 0, limit: 10 })).toEqual({
+    expect(normalizeCollection({ data: [] })).toEqual({ data: [] })
+    expect(normalizeCollection({ data: [], meta: { total: 0, page: 1, pageSize: 10 } })).toEqual({
       data: [],
-      meta: { total: 0, page: undefined, pageSize: 10, totalPage: 0 },
-    })
-    expect(normalizeCollection({ data: [] })).toEqual({
-      data: [],
-      meta: { total: undefined, page: undefined, pageSize: undefined, totalPage: undefined },
-    })
-  })
-
-  it('normalizes the project collection envelope once', () => {
-    expect(normalizeCollection({ data: [{ id: '1' }], page: 1, limit: 10, total: 21 })).toEqual({
-      data: [{ id: '1' }],
-      meta: { page: 1, pageSize: 10, total: 21, totalPage: 3 },
+      meta: { total: 0, page: 1, pageSize: 10, totalPage: 1 },
     })
   })
 
@@ -40,17 +27,19 @@ describe('web data adapter', () => {
     expect(
       normalizeCollection({
         data: [{ id: '1' }],
-        meta: { page: 2, pageSize: 10, total: 21, totalPage: 3 },
+        meta: { page: 2, pageSize: 10, total: 21 },
+        context: { team: 'sales' },
       })
     ).toEqual({
       data: [{ id: '1' }],
       meta: { page: 2, pageSize: 10, total: 21, totalPage: 3 },
+      context: { team: 'sales' },
     })
   })
 
   it('unwraps record envelopes using the configured adapter function shape', () => {
     expect(normalizeRecord({ data: { id: '1' } })).toEqual({ id: '1' })
-    expect(normalizeRecord({ id: '1' })).toEqual({ id: '1' })
+    expect(normalizeRecord({ id: '1' })).toBeUndefined()
   })
 
   it('keeps post-write error details when it normalizes the message', () => {
@@ -70,32 +59,16 @@ describe('web data adapter', () => {
     })
   })
 
-  it('preserves a confirmed undefined result and its read recovery callback', () => {
-    const refresh = async () => {}
-    const issues = [{ path: ['name'], message: 'Required.' }]
-    const error = Object.assign(new Error('The write was saved, but the read failed.'), {
-      code: 'RESOURCE_POST_WRITE_INVALIDATION_FAILED',
-      operation: 'delete',
-      retryable: false,
-      postWrite: true,
-      writeOutcome: 'confirmed',
-      result: undefined,
-      refresh,
-      issues,
-    })
+  it('preserves read recovery for a confirmed deletion with no return value', async () => {
+    const refresh = vi.fn(async () => {})
+    const cause = new Error('Refresh failed.')
+    const error = new WriteRefreshError('delete', 'users', undefined, refresh, cause)
     const normalized = normalizeError(error)
 
-    expect(normalized).toEqual({
-      message: 'The write was saved, but the read failed.',
-      code: 'RESOURCE_POST_WRITE_INVALIDATION_FAILED',
-      operation: 'delete',
-      retryable: false,
-      postWrite: true,
-      writeOutcome: 'confirmed',
-      result: undefined,
-      refresh,
-      issues,
-    })
-    expect(Object.hasOwn(normalized, 'result')).toBe(true)
+    if (!(normalized instanceof WriteRefreshError)) throw new Error('The data adapter discarded the write outcome.')
+    expect(normalized.result).toBeUndefined()
+    expect(normalized.cause).toBe(cause)
+    await normalized.refresh()
+    expect(refresh).toHaveBeenCalledOnce()
   })
 })

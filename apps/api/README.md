@@ -10,53 +10,27 @@ holds E2E database and bucket overrides. Check readiness with
 
 ## Development
 
-API route commands prepare current Sprindle tooling and public framework types
-before they run. The API development command watches Sprindle source and build
-inputs. A valid framework edit rebuilds the package, closes the active
-development worker, and starts a new one. A failed preparation keeps the
-working worker active until a later edit succeeds.
+Build the workspace Sprindle package before running API commands in a fresh
+checkout. Run `pnpm --filter @southneuhof/api dev` to watch route definitions,
+source files, and `.env`. Route changes regenerate the manifest and types
+before the runner restarts the HTTP server.
 
-The development worker compiles the route graph to
-`.sprindle-dev/routes.mjs`. The same producer updates the canonical typed source
-at `.sprindle/routes.ts` for SDK inference. The runtime and SDK use the same
-route definitions. The worker also watches runtime source under `src` and `.env`.
-A change to startup code or environment restarts the API without route
-generation.
-
-Normal web type-check and build run
-`pnpm --filter @southneuhof/api routes:build` before frontend checks. This
-command refreshes the SDK contract at `apps/api/.sprindle/routes.ts`. The
-frontend checker reads the generated source graph and its live ordinary
-imports.
-
-## Route import agreement
-
-Route generation records the API compiler and runtime target for each
-supported route import in the immutable source graph. Generation fails if
-those selections disagree. The standalone SDK `type-check` refreshes the API
-contract, then checks imports with its TypeScript 7 `tsconfig.json`. The web
-`type-check` checks imports with TypeScript 6 and `tsconfig.vitest.json`.
-
-A disagreement reports the importer, import text, API target, consumer target,
-and consumer config. A package can use separate runtime and declaration files
-when its `exports` or `main` and `types`/`typings` fields, or its `@types`
-package, declare that relationship. The check validates package identity and
-the selected conditional export branch against the API runtime and compiler.
-It does not prove that a third-party declaration matches its runtime. It
-checks route imports with literal specifiers; computed imports and direct
-compiler or editor checks bypass this command gate.
+`pnpm --filter @southneuhof/api routes:build` generates
+`.sprindle/routes.ts` and `.sprindle/types/`. The API uses the generated
+manifest at runtime. Route modules import their local scope and parameter
+types from `./$types`. Run `pnpm --filter @southneuhof/api contract:build`
+to emit `.carta/openapi.json` for the web app. See the
+[Carta HTTP wire protocol](../../docs/architecture/carta-wire-protocol.md).
 
 Auth is served at `/api/auth/*`. All routes except `/health`, `/openapi.json`, and
 `/api/auth/*` require a valid Better Auth session cookie.
 
 `src/routes/` is the public API surface. Group related route files in folders.
+
 ## Direct S3/MinIO uploads
 
 The API can issue an authenticated, short-lived `PUT` URL. The API does not
 receive the file bytes.
-
-Set `PUBLIC_API_ORIGIN` to the public API origin when a reverse proxy terminates
-HTTPS. The API uses this origin for stored asset links.
 
 Configure these variables in `.env`:
 
@@ -123,12 +97,4 @@ export const GET = defineRoute({
 })
 ```
 
-Normal build, type-check, test, and development commands maintain the private
-route artifact. Developers do not register routes or import generated files.
-Database domains are registered separately in `src/domains.ts`.
-
-Run `pnpm setup:editor` after checkout to install the Sprindle language
-extension for VS Code. API development checks an existing installation and
-prints this command when its files are old or incomplete. The check cannot tell
-if an open VS Code window has reloaded the extension. Route changes then update
-editor types without a route generation command.
+Declare each resource entity in the nearest `+scope.ts`. Keep its table and schemas in the resource module.

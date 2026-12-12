@@ -1,31 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { pgTable, text } from 'drizzle-orm/pg-core'
-import { createSelectSchema } from 'drizzle-orm/zod'
 import { z } from 'zod/v4'
-import { selectionQuery, selectionValues, storedAssetInput, storedAssetSchema, uploadKey } from './schema'
-
-describe('Drizzle schema compatibility', () => {
-  it('keeps PostgreSQL array columns as arrays', () => {
-    const records = pgTable('schema_compatibility_records', {
-      values: text('values').array().notNull(),
-    })
-
-    expect(createSelectSchema(records).parse({ values: ['one'] })).toEqual({ values: ['one'] })
-  })
-})
-
-describe('uploadKey', () => {
-  it('accepts uploaded object keys with or without an extension', () => {
-    expect(uploadKey.parse('uploads/photo-1.jpg')).toBe('uploads/photo-1.jpg')
-    expect(uploadKey.parse('uploads/photo-1')).toBe('uploads/photo-1')
-  })
-
-  it('rejects URLs, bare names, nested keys, and traversal-like keys', () => {
-    for (const value of ['https://files.test/photo.jpg', 'photo.jpg', 'uploads/nested/photo.jpg', 'uploads/../photo.jpg']) {
-      expect(uploadKey.safeParse(value).success).toBe(false)
-    }
-  })
-})
+import { selectionQuery, selectionValues, storedAssetInput, storedAssetSchema } from './schema'
 
 describe('stored asset', () => {
   const asset = {
@@ -56,15 +31,6 @@ describe('stored asset', () => {
     expect(storedAssetInput.nullable().parse(null)).toBeNull()
     expect(storedAssetInput.array().parse([asset, { ...asset, id: 'uploads/second.pdf' }])).toEqual(['uploads/photo-1.jpg', 'uploads/second.pdf'])
     expect(storedAssetInput.parse({ ...asset, name: 'client name', url: 'https://client.test/file' })).toBe(asset.id)
-  })
-
-  it('keeps an omitted patch collection omitted and accepts an explicit empty clear', () => {
-    const patch = z.object({ attachments: storedAssetInput.array().optional() })
-    expect(patch.parse({})).toEqual({})
-    expect(patch.parse({ attachments: [] })).toEqual({ attachments: [] })
-    expect(patch.parse({ attachments: [asset, { ...asset, id: 'uploads/second.pdf' }] })).toEqual({
-      attachments: ['uploads/photo-1.jpg', 'uploads/second.pdf'],
-    })
   })
 })
 

@@ -1,7 +1,6 @@
+import { gisDatasets } from '@kalongan/gis'
 import { gisData } from '../src/routes/(authenticated)/gis-data/gis-data.table'
-import { gisDatasets } from '../src/routes/(authenticated)/gis-data/schema'
-import { getDb } from '../src/db'
-import { closeDb } from '../src/db'
+import { closeDb, getDb } from '../src/db'
 import { pathToFileURL } from 'node:url'
 import { seedAuthorization, seedRoleGroups, seedAdministrator, seedPublicIntakeUser } from './seed-shared'
 

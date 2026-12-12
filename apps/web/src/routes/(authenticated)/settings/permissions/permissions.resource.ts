@@ -1,45 +1,37 @@
-import { defineDetail, defineResource, defineTable } from '@southneuhof/loom'
+import { defineResource } from '@southneuhof/loom'
 import { appDisplayPresets } from '@/configs/display-presets'
 import { appLabels } from '@/configs/labels'
-import { permissionsActions } from './permissions.actions'
-import { permissionsRecordSchema } from './permissions.schema'
+import { api, collectionQueryFields } from '@/framework/api'
+import { permissionRoutes } from '@/framework/routeAccess'
+import { z } from 'zod/v4'
 
-const permissionLabels = { ...appLabels, permissionCode: 'Code', name: 'Name', description: 'Description' }
-
-const permissionsTable = defineTable({
-  schema: permissionsRecordSchema,
-  labels: permissionLabels,
-  columns: {
-    permissionCode: { sortable: true },
-    name: { sortable: true },
-    description: { class: 'line-clamp-3 overflow-ellipsis' },
-    active: appDisplayPresets.active,
-  },
-})
-
-const permissionDetail = defineDetail({
-  schema: permissionsRecordSchema,
-  labels: permissionLabels,
-  fields: {
-    permissionCode: {},
-    name: {},
-    description: {},
-    active: appDisplayPresets.active,
-  },
-})
+const recordSchema = api.recordSchema('/permissions/detail/{id}')
+const querySchema = z.object({ ...collectionQueryFields, sort: z.enum(['permissionCode', 'name']).optional() })
 
 export const permissionResource = defineResource({
   key: 'permissions',
-  identity: (record: { id: string }) => record.id,
+  identity: (record: z.output<typeof recordSchema>) => record.id,
+  fields: {
+    permissionCode: { label: 'Code' },
+    name: { label: appLabels.name },
+    description: { label: 'Description' },
+    active: { label: appLabels.active, display: appDisplayPresets.active },
+  },
   list: {
-    permission: 'view-permissions',
-    route: { name: 'settings-permissions' },
-    table: { ...permissionsTable, load: permissionsActions.list },
+    ...permissionRoutes.list,
+    querySchema,
+    load: api.collection('/permissions/list'),
+    columns: {
+      permissionCode: { sortable: true },
+      name: { sortable: true },
+      description: { class: 'line-clamp-3 text-ellipsis' },
+      active: {},
+    },
   },
   detail: {
-    permission: 'view-permissions',
-    route: { name: 'settings-permissions-detail', params: (id) => ({ permissionId: String(id) }) },
+    ...permissionRoutes.detail,
     title: 'Permission',
-    detail: () => ({ ...permissionDetail, load: permissionsActions.detail }),
+    load: api.record('/permissions/detail/{id}'),
+    fields: ['permissionCode', 'name', 'description', 'active'],
   },
 })

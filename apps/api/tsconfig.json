@@ -4,12 +4,10 @@
     "strict": true,
     "types": ["node"],
     "module": "esnext",
-    "paths": {
-      "@southneuhof/sdk": ["../../packages/sdk/src/index.ts"],
-      "@southneuhof/sdk/*": ["../../packages/sdk/src/*"],
-    }
+    "rootDirs": [".", "./.sprindle/types"]
   },
   "include": [
+    ".sprindle/routes.ts",
     "src/**/*",
     "scripts/**/*",
     "drizzle.config.ts"

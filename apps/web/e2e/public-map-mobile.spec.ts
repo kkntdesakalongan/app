@@ -11,7 +11,7 @@ test('public map fills the mobile viewport after resize and rotation', async ({ 
   await expect(welcome.getByRole('link', { name: 'Buat Laporan', exact: true })).toHaveAttribute('href', '/create-report')
   await welcome.getByRole('button', { name: 'Lihat Peta', exact: true }).click()
   await expect(welcome).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'WebGIS', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Kalongan WebGIS', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Masuk', exact: true })).toHaveAttribute('href', '/auth/login')
   await expect(page.getByRole('link', { name: 'Buat Laporan', exact: true })).toBeVisible()
   await page.screenshot({ path: `../../.local/verification/disaster-map/webgis-mobile-${test.info().project.name}-portrait.png` })

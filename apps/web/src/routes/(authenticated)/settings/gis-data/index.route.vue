@@ -2,4 +2,4 @@
 import { ListView } from '@southneuhof/loom'
 import { resource } from './gis-data.resource'
 </script>
-<template><ListView v-bind="resource.list()" title="Data GIS" /></template>
+<template><ListView :resource="resource" title="Data GIS" /></template>

@@ -7,60 +7,25 @@ description: Survey modules and prepare initial designs or material contract rev
 
 ## Classify the task
 
-Find the owning design and choose the required work.
-
-| Request | Design work |
+| Request | Action |
 |---|---|
-| Survey only | Report findings; write a design only when requested |
-| New module or independent workflow | Prepare an initial design for approval |
-| Material change to business behavior, data ownership, permissions, or an API contract | Revise the affected sections for approval |
-| Fix, refactor, or minor presentation change within the current contract | Use the current contract and task authorization |
-
-Revise a design for a changed decision, not merely because related code changes.
-Keep one design per module or independent workflow. Missing documentation does
-not require a new design during maintenance.
+| Survey | Report findings. Write a design only if requested. |
+| New module or independent workflow | Write an initial design for approval. |
+| Material change to behavior, data, permissions, or API | Revise affected design decisions for approval. |
+| Maintenance within the current contract | Deliver within current authorization using existing decisions. |
 
 ## Discover
 
-Honor the user's source restrictions throughout discovery, implementation,
-verification, and handoffs. Apply them before following document links.
-Otherwise use repository source authority.
+- Respect user-specified source restrictions through discovery, delivery, and handoff. Ground decisions in permitted source and current runtime behavior.
+- Use [CONTEXT.md](../../../CONTEXT.md) for shared module terms.
+- Separate verified observations, proposals, assumptions, and explicit exclusions.
+- Ask the user only about unresolved choices that change behavior, access, stored data, or scope. State the consequence and your recommendation.
+- Resolve routine implementation choices from existing repo conventions and contracts without blocking on the user. End a survey with concrete findings.
 
-Inspect permitted sources and current behavior. Use [CONTEXT.md](../../../CONTEXT.md)
-for terms. Ask only about unresolved choices that materially affect behavior,
-permissions, stored data, or scope. State the conflict, consequence, and
-recommendation. Resolve routine technical choices from current APIs and examples.
-Hypothetical edge cases need concrete evidence or a user decision.
+## Write and approve
 
-Report observed flows, proposed changes, relevant owners, assumptions,
-exclusions, and open decisions. Separate observations from proposals.
-End survey-only work here, without an execution plan or new tests.
-
-## Write
-
-For an initial design, use the [template](assets/design-template.md) in
-`plans/<feature>/design.md`. Revise an existing record in place.
-Reference schemas for standard fields. Record changed business meaning,
-constraints, ownership, and behavior. Describe workflow branches by trigger,
-result, and next step; reference existing contracts for ordinary CRUD.
-
-Define each rule once. Keep its reasons and unresolved choices beside it.
-Keep execution notes outside the design and use Git for history.
-
-Check feasibility against current contracts. For web work, read
-[DESIGN.md](../../../DESIGN.md) and the
-[resource architecture](../../../docs/resource_system_overhaul/ARCHITECTURE.md).
-Resolve business questions and known write-authority needs before approval.
-
-## Approve
-
-- Design: `Draft` or `Approved`. Approval requires the user's explicit approval
-  of the current scope. Unchanged behavior retains approval.
-- Implementation: `Not started`, `In progress`, `Current`, or `Needs update`.
-  Delivery maintains this status.
-
-Material contract changes return the design to `Draft` and an existing
-implementation to `Needs update`. Wording corrections preserve status.
-Implement initial or materially revised scope only after design approval.
-End design-only requests here. Continue authorized implementation through
-[$carta-module-development](../carta-module-development/SKILL.md).
+- Use the [design template](assets/design-template.md) at `plans/<module>/design.md` and revise existing designs in place.
+- Reference schemas for standard fields and the [wire protocol](../../../docs/architecture/carta-wire-protocol.md) for HTTP envelopes. Record non-standard rules, ownership, access, side effects, and workflow branches by trigger, result, and next step. Keep execution notes and changelog history outside `design.md`.
+- Check technical feasibility and write authority before proposing a design. Read [DESIGN.md](../../../DESIGN.md) and [$web-ui-surfaces](../web-ui-surfaces/SKILL.md) before designing web surfaces.
+- Status rules: a design starts `Design: Draft` and becomes `Design: Approved` only on explicit user approval. `Implementation` is `Not started`, `In progress`, `Current`, or `Needs update`. Material changes revert `Design` to `Draft` and existing delivery to `Needs update`; wording edits preserve status.
+- After explicit approval, follow [$carta-module-development](../carta-module-development/SKILL.md) for delivery.

@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { S3ServiceException } from "@aws-sdk/client-s3";
 import { validationError } from "@southneuhof/sprindle";
 import { bytesToHeader, Compression, PMTiles, SharedPromiseCache, tileIdToZxy, TileType } from "pmtiles";
 import { z } from "zod/v4";
-import { gisTileMetadataSchema, type GisTileCode } from "../routes/(authenticated)/gis-data/schema";
+import { gisTileMetadataSchema, type GisTileCode } from "@kalongan/gis";
 import { copyObject, deleteObject, getObjectRange } from "../storage/s3";
 
 export const maxTileRangeBytes = 4 * 1024 * 1024;
+export function storageStatus(error: unknown) {
+  if (error instanceof Error && "$metadata" in error) return (error.$metadata as { httpStatusCode?: number }).httpStatusCode;
+}
 
 export function tileStagingPrefix(code: GisTileCode, userId: string) {
   return `gis-staging/${code}/${encodeURIComponent(userId)}/`;
@@ -78,7 +80,7 @@ export async function prepareTileArchive(code: GisTileCode, userId: string, tile
   try {
     await copyObject(tileKey, key);
   } catch (error) {
-    if (error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404) {
+    if (storageStatus(error) === 404) {
       throw validationError("Berkas unggahan tidak ditemukan.");
     }
     throw error;
@@ -88,7 +90,8 @@ export async function prepareTileArchive(code: GisTileCode, userId: string, tile
     return { key, featureCount: metadata.source_features, stagingKey: tileKey };
   } catch (error) {
     await deleteObject(key);
-    if (error instanceof S3ServiceException && error.$metadata.httpStatusCode !== 416) throw error;
+    const status = storageStatus(error);
+    if (status !== undefined && status !== 416) throw error;
     throw validationError("Arsip PMTiles, kode dataset, ubin PNG, atau metadata KELAS tidak valid.");
   }
 }

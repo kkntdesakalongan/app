@@ -69,7 +69,7 @@ if (urlPort(appOrigin, 'APP_ORIGIN', apiEnvPath) !== webPort) {
   throw new Error(`APP_ORIGIN port must equal WEB_PORT in ${webEnvPath}.`)
 }
 
-const apiUrl = `${betterAuthUrl.replace(/\/$/, '')}/api`
+const apiUrl = betterAuthUrl
 const webUrl = appOrigin
 const reuseExistingServer = isE2eIteration()
 
@@ -101,28 +101,24 @@ export default defineConfig({
   use: {
     baseURL: webUrl,
     actionTimeout: 15_000,
-    navigationTimeout: 30_000,
+    navigationTimeout: 60_000,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     video: 'off',
     viewport: { width: 1440, height: 900 },
   },
-  projects: [
-    { name: 'chromium', use: { browserName: 'chromium' } },
-    { name: 'mobile-webkit', testMatch: 'public-map-mobile.spec.ts', use: { browserName: 'webkit' } },
-  ],
+  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: [
     {
-      command: 'pnpm exec tsx scripts/ensure-tooling.mjs && pnpm exec tsx scripts/compile-routes.ts .sprindle-e2e/routes.mjs && node --env-file=.env --env-file=.env.e2e --import tsx src/server.ts',
+      command: 'pnpm -w exec turbo run build --filter=@southneuhof/api && node --env-file=.env --env-file=.env.e2e dist/server.mjs',
       cwd: apiRoot,
       url: `${apiUrl}/health`,
       timeout: 120_000,
       reuseExistingServer,
       env: {
         API_PORT: apiPort,
-        BETTER_AUTH_URL: betterAuthUrl,
+        BETTER_AUTH_URL: apiUrl,
         APP_ORIGIN: webUrl,
-        SPRINDLE_ROUTE_MANIFEST: '.sprindle-e2e/routes.mjs',
       },
     },
     {

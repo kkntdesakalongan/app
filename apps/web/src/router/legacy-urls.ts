@@ -35,8 +35,8 @@ const legacyFeatures: { name: string; base: string; views: ViewPaths }[] = [
     base: '/settings/roles',
     views: {
       list: () => '/settings/roles',
-      detail: (id) => `/settings/roles/${id}`,
-      update: (id) => `/settings/roles/${id}/edit`,
+      detail: (id) => `/settings/roles/${encodeURIComponent(id)}/detail`,
+      update: (id) => `/settings/roles/${encodeURIComponent(id)}/edit`,
     },
   },
   {
@@ -44,8 +44,8 @@ const legacyFeatures: { name: string; base: string; views: ViewPaths }[] = [
     base: '/settings/users',
     views: {
       list: () => '/settings/users',
-      detail: (id) => `/settings/users/${id}`,
-      update: (id) => `/settings/users/${id}/edit`,
+      detail: (id) => `/settings/users/${encodeURIComponent(id)}/detail`,
+      update: (id) => `/settings/users/${encodeURIComponent(id)}/edit`,
     },
   },
 ]
@@ -82,8 +82,9 @@ export function legacyViewRedirect(to: RouteLocationNormalized): RouteLocationRa
     return { path: build(id), query }
   }
 
+  const legacyDetail = /^\/settings\/(?:roles|users)\/([^/]+)\/?$/.exec(to.path)
+  if (legacyDetail && legacyDetail[1] !== 'create') {
+    return { path: `${to.path.replace(/\/$/, '')}/detail`, query: to.query, hash: to.hash }
+  }
   return undefined
 }
-
-/** @deprecated Use `legacyViewRedirect`; kept as the roles-only entry point. */
-export const legacyRolesRedirect = legacyViewRedirect

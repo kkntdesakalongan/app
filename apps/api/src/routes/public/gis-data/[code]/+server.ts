@@ -3,10 +3,12 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { getObjectBytes } from "../../../../storage/s3";
 import { gisData } from "../../../(authenticated)/gis-data/gis-data.table";
-import { gisCodeSchema, isGisTileDataset } from "../../../(authenticated)/gis-data/schema";
+import { gisCodeSchema, gisFeatureCollectionSchema, isGisTileDataset } from "@kalongan/gis";
+import { z } from "zod/v4";
 export const GET = defineRoute({
-  action: async ({ c }) => {
-    const code = gisCodeSchema.parse(c.req.param("code"));
+  params: z.object({ code: gisCodeSchema }),
+  response: { contentType: "application/geo+json", schema: gisFeatureCollectionSchema },
+  action: async ({ c, params: { code } }) => {
     if (isGisTileDataset(code)) throw notFound();
     const [row] = await getDb().select().from(gisData).where(eq(gisData.code, code));
     if (!row?.assetKey) throw notFound();

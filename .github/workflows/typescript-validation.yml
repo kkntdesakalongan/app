@@ -6,17 +6,18 @@ on:
       - 'apps/api/**'
       - 'apps/web/**'
       - 'packages/loom/**'
-      - 'packages/sdk/**'
       - 'packages/sprindle/**'
+      - 'packages/kalongan-gis/**'
+      - 'packages/spool/**'
       - 'packages/utilities/**'
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
       - 'tsconfig.base.json'
+      - 'turbo.json'
       - 'apps/api/tsconfig.json'
       - 'apps/web/tsconfig*.json'
       - 'packages/loom/tsconfig.json'
-      - 'packages/sdk/tsconfig.json'
       - 'packages/sprindle/tsconfig.json'
       - 'packages/utilities/tsconfig.json'
       - '.github/workflows/typescript-validation.yml'
@@ -25,20 +26,24 @@ on:
       - 'apps/api/**'
       - 'apps/web/**'
       - 'packages/loom/**'
-      - 'packages/sdk/**'
       - 'packages/sprindle/**'
+      - 'packages/kalongan-gis/**'
+      - 'packages/spool/**'
       - 'packages/utilities/**'
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
       - 'tsconfig.base.json'
+      - 'turbo.json'
       - 'apps/api/tsconfig.json'
       - 'apps/web/tsconfig*.json'
       - 'packages/loom/tsconfig.json'
-      - 'packages/sdk/tsconfig.json'
       - 'packages/sprindle/tsconfig.json'
       - 'packages/utilities/tsconfig.json'
       - '.github/workflows/typescript-validation.yml'
+
+env:
+  PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false"
 
 permissions:
   contents: read
@@ -73,4 +78,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Type-check affected packages
-        run: pnpm exec turbo run type-check --affected --output-logs=errors-only
+        run: pnpm exec turbo run type-check --affected --concurrency=1 --output-logs=errors-only

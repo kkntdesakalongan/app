@@ -15,7 +15,7 @@ const props = defineProps({
 })
 
 const stateClasses = {
-  0: ['', 'overlay text-on-surface/[38%] after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active'],
+  0: ['', 'm3-state-layer text-on-surface/[38%]'],
   1: ['', 'text-on-surface'],
   2: ['font-semibold', 'text-primary'],
 }

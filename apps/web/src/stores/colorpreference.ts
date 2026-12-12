@@ -4,9 +4,7 @@ import { storage } from '@southneuhof/utilities/storage'
 
 type ColorMode = 'light' | 'dark'
 
-const value = ref<ColorMode>('light')
-if (!storage.localStorage.get('colorPreference')) storage.localStorage.set('colorPreference', value.value)
-else value.value = storage.localStorage.get('colorPreference')
+const value = ref<ColorMode>(document.documentElement.classList.contains('dark') ? 'dark' : 'light')
 
 watch(
   value,

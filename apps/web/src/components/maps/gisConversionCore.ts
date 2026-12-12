@@ -14,9 +14,9 @@ import {
   vulnerabilityDatasets,
   type GisFeatureCollection,
   type ProgeoCode,
-} from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+} from '@kalongan/gis'
 
-export type { GisFeatureCollection } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+export type { GisFeatureCollection } from '@kalongan/gis'
 
 const inputFeature = z.object({ type: z.literal('Feature'), id: z.union([z.number(), z.string()]).optional(), geometry: gisGeometrySchema, properties: z.record(z.string(), z.unknown()).nullable() })
 const collection = z.object({ type: z.literal('FeatureCollection'), features: z.array(inputFeature).min(1).max(50000) })

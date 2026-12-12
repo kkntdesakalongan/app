@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { titleCase } from '@southneuhof/utilities/string'
 import ProfileSegment from '../../../layouts/ProfileSegment.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import { Icon } from '@southneuhof/loom'
 import type { VisibleNavigationModule } from '@/manifest'
 
 defineProps<{ menus?: VisibleNavigationModule }>()
@@ -18,18 +18,11 @@ defineProps<{ menus?: VisibleNavigationModule }>()
           <div class="flex flex-col gap-2">
             <div v-for="submenu in menus.routes" :key="submenu.name">
               <div v-if="'separator' in submenu" class="text-muted px-4 py-2 text-sm">{{ submenu.name }}</div>
-              <button
-                v-else-if="String($route.name) === submenu.name"
-                class="overlay flex w-full flex-row items-center gap-4 rounded-full bg-primary p-4 text-on-primary after:bg-on-primary-hover focus-visible:after:bg-on-primary-active active:after:bg-on-primary-active"
-              >
+              <button v-else-if="String($route.name) === submenu.name" class="m3-state-layer flex w-full flex-row items-center gap-4 rounded-full bg-primary p-4 text-on-primary">
                 <Icon :fill="true" :name="submenu.icon"></Icon>
                 <div class="text-left">{{ titleCase(submenu.title) }}</div>
               </button>
-              <button
-                v-else
-                @click="() => $router.push({ name: submenu.name } as never)"
-                class="overlay flex w-full flex-row items-center gap-4 rounded-full p-4 text-on-surface after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active"
-              >
+              <button v-else @click="() => $router.push({ name: submenu.name } as never)" class="m3-state-layer flex w-full flex-row items-center gap-4 rounded-full p-4 text-on-surface">
                 <Icon :name="submenu.icon"></Icon>
                 <div class="text-left">{{ titleCase(submenu.title) }}</div>
               </button>

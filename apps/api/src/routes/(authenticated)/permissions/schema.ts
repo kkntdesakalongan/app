@@ -1,8 +1,13 @@
-import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-orm/zod'
-import { permissions } from './permissions.table'
+import { z } from 'zod/v4'
 
-const write = { id: true, createdByUserId: true, updatedByUserId: true, createdAt: true, updatedAt: true } as const
-
-export const permissionCreateSchema = createInsertSchema(permissions).omit(write)
-export const permissionUpdateSchema = createUpdateSchema(permissions).omit(write)
-export const permissionSelectSchema = createSelectSchema(permissions)
+export const permissionSelectSchema = z.object({
+  id: z.string(),
+  permissionCode: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  active: z.boolean(),
+  createdByUserId: z.string().nullable(),
+  updatedByUserId: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})

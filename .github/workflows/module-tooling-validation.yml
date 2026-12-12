@@ -8,15 +8,17 @@ on:
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
+      - 'turbo.json'
       - 'apps/api/package.json'
       - 'apps/web/package.json'
       - 'apps/api/scripts/test-target.mjs'
+      - 'apps/api/src/storage/s3.ts'
       - 'apps/api/src/authorization/catalog.ts'
       - 'apps/api/src/routes/index.ts'
       - 'apps/api/scripts/seed.ts'
       - 'apps/web/src/manifest/navigation.ts'
-      - 'packages/sprindle/editor/**'
-      - 'packages/sprindle/tooling/package-state.mjs'
+      - 'packages/sprindle/**'
+      - 'packages/kalongan-gis/**'
       - '.github/workflows/module-tooling-validation.yml'
   push:
     paths:
@@ -25,16 +27,21 @@ on:
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'pnpm-lock.yaml'
+      - 'turbo.json'
       - 'apps/api/package.json'
       - 'apps/web/package.json'
       - 'apps/api/scripts/test-target.mjs'
+      - 'apps/api/src/storage/s3.ts'
       - 'apps/api/src/authorization/catalog.ts'
       - 'apps/api/src/routes/index.ts'
       - 'apps/api/scripts/seed.ts'
       - 'apps/web/src/manifest/navigation.ts'
-      - 'packages/sprindle/editor/**'
-      - 'packages/sprindle/tooling/package-state.mjs'
+      - 'packages/sprindle/**'
+      - 'packages/kalongan-gis/**'
       - '.github/workflows/module-tooling-validation.yml'
+
+env:
+  PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN: "false"
 
 permissions:
   contents: read
@@ -66,4 +73,4 @@ jobs:
       - name: Check Python prerequisite
         run: python3 --version
       - name: Test module skills and helpers
-        run: node --test scripts/*.test.mjs
+        run: pnpm run test:module-tooling

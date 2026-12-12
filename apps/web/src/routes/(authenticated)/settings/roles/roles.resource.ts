@@ -1,88 +1,53 @@
-import { defineDetail, defineForm, defineResource, defineTable } from '@southneuhof/loom'
+import { defineResource } from '@southneuhof/loom'
 import { appDisplayPresets } from '@/configs/display-presets'
 import { appInputPresets } from '@/configs/input-presets'
 import { appLabels } from '@/configs/labels'
-import { rolesActions } from './roles.actions'
-import { rolesCreateSchema, rolesRecordSchema, rolesUpdateSchema } from './roles.schema'
+import { api, collectionQueryFields } from '@/framework/api'
+import { roleRoutes } from '@/framework/routeAccess'
+import { z } from 'zod/v4'
 
-const roleLabels = { ...appLabels, roleCode: 'Role Code', name: 'Role Name', description: 'Description', createdAt: 'Created At' }
-
-const rolesTable = defineTable({
-  schema: rolesRecordSchema,
-  labels: roleLabels,
-  columns: {
-    roleCode: { sortable: true },
-    name: { sortable: true },
-    active: appDisplayPresets.active,
-  },
-})
-
-const roleDetail = defineDetail({
-  schema: rolesRecordSchema,
-  labels: roleLabels,
-  fields: {
-    roleCode: {},
-    name: {},
-    description: {},
-    active: appDisplayPresets.active,
-    createdAt: appDisplayPresets.createdAt,
-  },
-})
-
-const roleForm = defineForm({
-  schema: rolesCreateSchema,
-  labels: roleLabels,
-  fields: {
-    roleCode: { renderer: 'text' },
-    name: appInputPresets.name,
-    description: appInputPresets.description,
-    active: appInputPresets.active,
-  },
-  submit: rolesActions.create,
-})
-
-const roleUpdateForm = defineForm({
-  schema: rolesUpdateSchema,
-  labels: roleLabels,
-  fields: {
-    roleCode: { renderer: 'text' },
-    name: appInputPresets.name,
-    description: appInputPresets.description,
-    active: appInputPresets.active,
-  },
-})
+const recordSchema = api.recordSchema('/roles/detail/{id}')
+const loadDetail = api.record('/roles/detail/{id}')
+const querySchema = z.object({ ...collectionQueryFields, sort: z.enum(['roleCode', 'name']).optional() })
+const createSchema = api.bodySchema('POST', '/roles/create').strip()
+const updateSchema = api.bodySchema('PATCH', '/roles/update/{id}').strip()
+const editableFields = ['roleCode', 'name', 'description', 'active']
 
 export const roles = defineResource({
   key: 'roles',
-  identity: (record: { id: string }) => record.id,
-  actions: { list: rolesActions.list },
+  identity: (record: z.output<typeof recordSchema>) => record.id,
+  fields: {
+    roleCode: { label: 'Role Code', input: appInputPresets.code },
+    name: { label: 'Role Name', input: appInputPresets.name },
+    description: { label: 'Description', input: appInputPresets.description },
+    active: { label: appLabels.active, display: appDisplayPresets.active, input: appInputPresets.active },
+    createdAt: { label: 'Created At' },
+  },
   list: {
-    permission: 'view-roles',
-    route: { name: 'settings-roles' },
-    table: { ...rolesTable, load: rolesActions.list },
+    ...roleRoutes.list,
+    querySchema,
+    load: api.collection('/roles/list'),
+    columns: { roleCode: { sortable: true }, name: { sortable: true }, active: {} },
   },
   create: {
-    permission: 'create-roles',
-    route: { name: 'settings-roles-create' },
-    form: roleForm,
+    ...roleRoutes.create,
+    schema: createSchema,
+    fields: editableFields,
+    submit: (body: z.output<typeof createSchema>) => api.call('POST', '/roles/create', { body }),
   },
   detail: {
-    permission: 'view-roles',
-    route: { name: 'settings-roles-detail', params: (id) => ({ roleId: String(id) }) },
+    ...roleRoutes.detail,
     title: 'Detail Role',
-    detail: () => ({ ...roleDetail, load: rolesActions.detail }),
+    load: loadDetail,
+    fields: [...editableFields, 'createdAt'],
   },
   update: {
-    permission: 'update-roles',
-    route: { name: 'settings-roles-edit', params: (id) => ({ roleId: String(id) }) },
-    form: ({ id }) => ({
-      ...roleUpdateForm,
-      load: async (context) => {
-        const record = await rolesActions.detail(context)
-        return record ? { roleCode: record.roleCode, name: record.name, description: record.description, active: record.active } : undefined
-      },
-      submit: (output: (typeof rolesUpdateSchema)['_output']) => rolesActions.update(id, output),
-    }),
+    ...roleRoutes.update,
+    schema: updateSchema,
+    fields: editableFields,
+    load: loadDetail,
+    toDraft: ({ roleCode, name, description, active }) => ({ roleCode, name, description, active }),
+    submit: (body: z.output<typeof updateSchema>, { id }) => api.call('PATCH', '/roles/update/{id}', { params: { path: { id } }, body }),
   },
-  delete: { permission: 'delete-roles', run: (record) => rolesActions.delete(record.id) },
+  delete: { permission: api.permission('DELETE', '/roles/delete/{id}'), run: (record) => api.call('DELETE', '/roles/delete/{id}', { params: { path: { id: record.id } } }) },
 })

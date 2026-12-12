@@ -1,74 +1,37 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { permissions } from '@/stores/permissions'
+import { accessAdapter } from './bundle'
 
-const canPermission = vi.hoisted(() => vi.fn())
-vi.mock('@/stores/permissions', () => ({ permissions: () => ({ can: canPermission }) }))
-
-import { accessAdapter, allowsPermission } from './bundle'
+beforeEach(() => setActivePinia(createPinia()))
 
 describe('web access adapter', () => {
-  beforeEach(() => canPermission.mockReset())
-
-  it('uses server operations for project records', () => {
-    const record = { id: 'project-1', allowedOperations: ['detail', 'delete'] }
+  it('uses the view grant for detail and server operations for row mutations', () => {
+    permissions().build(['view-projects', 'manage-projects'])
+    const record = { id: 'project-1', allowedOperations: ['update'] }
 
     expect(accessAdapter.allows({ operation: 'detail', permission: 'view-projects', record })).toBe(true)
-    expect(accessAdapter.allows({ operation: 'update', permission: 'manage-projects', record })).toBe(false)
-    expect(accessAdapter.allows({ operation: 'delete', permission: 'manage-projects', record })).toBe(true)
-    expect(canPermission).not.toHaveBeenCalled()
+    expect(accessAdapter.allows({ operation: 'detail', permission: 'view-private-projects', record: { allowedOperations: ['detail'] } })).toBe(false)
+    expect(accessAdapter.allows({ operation: 'update', permission: 'manage-projects', record })).toBe(true)
+    expect(accessAdapter.allows({ operation: 'delete', permission: 'manage-projects', record })).toBe(false)
   })
 
-  it('hides View by explicit omission on workflow-shaped rows', () => {
-    const workflow = { id: 'order-1', allowedOperations: ['update', 'pay', 'cancel'] }
+  it('checks exact effective grants for collections and records without a policy', () => {
+    permissions().build(['list-projects', 'create-projects', 'detail-users'])
+    const record = { allowedOperations: ['update'] }
 
-    expect(accessAdapter.allows({ operation: 'detail', permission: 'view-orders', record: workflow })).toBe(false)
-    expect(accessAdapter.allows({ operation: 'update', permission: 'update-orders', record: workflow })).toBe(true)
-    expect(accessAdapter.allows({ operation: 'detail', permission: 'view-orders', record: { id: 'order-2', allowedOperations: ['detail'] } })).toBe(true)
-    expect(canPermission).not.toHaveBeenCalled()
-  })
-
-  it('never gates collection ops by row', () => {
-    canPermission.mockImplementation((permission: string) => permission === 'view-orders')
-
-    expect(accessAdapter.allows({ operation: 'list', permission: 'view-orders', record: { allowedOperations: ['update'] } })).toBe(true)
-    expect(accessAdapter.allows({ operation: 'create', permission: 'view-orders', record: { allowedOperations: ['update'] } })).toBe(true)
-    expect(accessAdapter.allows({ operation: 'list', permission: 'denied-scope', record: { allowedOperations: ['list', 'detail'] } })).toBe(false)
-    expect(canPermission).toHaveBeenCalledWith('view-orders')
-    expect(canPermission).toHaveBeenCalledWith('denied-scope')
-  })
-  it('uses exact declared permissions without record operations', () => {
-    canPermission.mockImplementation((permission: string) => permission === 'detail-users' || permission === 'view-users')
-
+    expect(accessAdapter.allows({ operation: 'list', permission: 'list-projects', record })).toBe(true)
+    expect(accessAdapter.allows({ operation: 'create', permission: 'create-projects', record })).toBe(true)
+    expect(accessAdapter.allows({ operation: 'list', permission: 'denied-scope', record: { allowedOperations: ['list'] } })).toBe(false)
     expect(accessAdapter.allows({ operation: 'detail', permission: 'detail-users' })).toBe(true)
-    expect(accessAdapter.allows({ operation: 'detail', permission: ['users', 'detail'].join('.') })).toBe(false)
-    expect(accessAdapter.allows({ operation: 'list', permission: undefined })).toBe(true)
-    expect(allowsPermission('view-users')).toBe(true)
-    expect(canPermission).toHaveBeenCalledWith('detail-users')
-    expect(canPermission).toHaveBeenCalledWith('users.detail')
+    expect(accessAdapter.allows({ operation: 'detail', permission: 'users.detail' })).toBe(false)
   })
 
-  it('accepts the effective /me union for targetless checks', () => {
-    const effective = new Set(['view-users', 'create-rtm'])
-    canPermission.mockImplementation((permission: string) => effective.has(permission))
-
-    expect(allowsPermission('create-rtm')).toBe(true)
-    expect(allowsPermission('view-users')).toBe(true)
-    expect(allowsPermission('list-divisions')).toBe(false)
-  })
-
-  it('does not infer access from a malformed operations field', () => {
-    canPermission.mockReturnValue(false)
-
-    expect(accessAdapter.allows({ operation: 'update', permission: 'manage-projects', record: { allowedOperations: 'update' } })).toBe(false)
-    expect(accessAdapter.allows({ operation: 'update', permission: 'manage-projects', record: {} })).toBe(false)
-  })
-
-  it('denies malformed explicit row policy when permission is null', () => {
-    canPermission.mockReturnValue(true)
-
-    expect(accessAdapter.allows({ operation: 'delete', permission: null, record: { allowedOperations: 'delete' } })).toBe(false)
-    expect(accessAdapter.allows({ operation: 'delete', permission: null, record: { allowedOperations: ['delete', 7] } })).toBe(false)
-    expect(accessAdapter.allows({ operation: 'delete', permission: null, record: { allowedOperations: [] } })).toBe(false)
-    expect(accessAdapter.allows({ operation: 'delete', permission: null, record: {} })).toBe(true)
-    expect(accessAdapter.allows({ operation: 'delete', permission: null, record: { allowedOperations: ['delete'] } })).toBe(true)
+  it.each(['update', 'delete'] as const)('denies %s when the record operations are malformed or empty', (operation) => {
+    expect(accessAdapter.allows({ operation, permission: null, record: { allowedOperations: operation } })).toBe(false)
+    expect(accessAdapter.allows({ operation, permission: null, record: { allowedOperations: [operation, 7] } })).toBe(false)
+    expect(accessAdapter.allows({ operation, permission: null, record: { allowedOperations: [] } })).toBe(false)
+    expect(accessAdapter.allows({ operation, permission: null, record: {} })).toBe(true)
+    expect(accessAdapter.allows({ operation, permission: null, record: { allowedOperations: [operation] } })).toBe(true)
   })
 })

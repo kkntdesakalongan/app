@@ -1,27 +1,17 @@
-import { createUserSchema, userSelectSchema, userUpdateSchema } from '@southneuhof/api/src/routes/(authenticated)/users/schema.ts'
 import { z } from 'zod/v4'
-import { collectionQueryFields } from '@/framework/hono/collectionQuery'
-import { rpc } from '@/framework/rpc'
-import { checkedHonoCreateSchema, checkedHonoRecordSchema, checkedHonoUpdateSchema } from '@/framework/schema'
+import { api, type ApiBody } from '@/framework/api'
 
-const roleSelection = z.union([z.string().trim().min(1), z.object({ id: z.string().trim().min(1) }).transform(({ id }) => id)])
+const createBody = api.bodySchema('POST', '/users/create').strip()
+const roleId = z.string().trim().min(1)
+const roleSelection = z.union([roleId, z.object({ id: roleId }).transform(({ id }) => id)])
 
-export const createUserFormSchema = checkedHonoCreateSchema(
-  rpc.users,
-  createUserSchema.extend({
-    roleIds: z
-      .array(roleSelection)
-      .min(1)
-      .superRefine((ids, context) => {
-        if (new Set(ids).size !== ids.length) context.addIssue({ code: z.ZodIssueCode.custom, message: 'Roles must be unique.' })
-      }),
-  })
-)
+export const createUserFormSchema = createBody.extend({
+  name: z.string().trim().pipe(createBody.shape.name),
+  email: z.string().trim().pipe(createBody.shape.email),
+  roleIds: z
+    .array(roleSelection)
+    .pipe(createBody.shape.roleIds)
+    .refine((ids) => new Set(ids).size === ids.length, 'Roles must be unique.'),
+}) satisfies z.ZodType<ApiBody<'POST', '/users/create'>>
 
-export const userRecordSchema = checkedHonoRecordSchema(rpc.users, userSelectSchema)
-export const userUpdateFormSchema = checkedHonoUpdateSchema(rpc.users, userUpdateSchema)
-export const usersQuerySchema = z.object({
-  ...collectionQueryFields,
-  sort_by: z.enum(['name', 'email']).optional(),
-  statusCode: z.string().optional(),
-})
+export const userUpdateFormSchema = api.bodySchema('PATCH', '/users/update/{id}').strip()

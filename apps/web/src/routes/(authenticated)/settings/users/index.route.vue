@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ListView } from '@southneuhof/loom'
-import { users } from './users.resource'
+import { users as resource } from './users.resource'
 </script>
 
 <template>
   <div>
-    <ListView v-bind="users.list()" title="Pengguna" />
+    <ListView :resource="resource" title="Users" />
   </div>
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { RouterLink } from 'vue-router'
-import Button from '@southneuhof/loom/components/base/Button.vue'
+import { Button } from '@southneuhof/loom-m3-vue'
 import { useTemplateRef } from 'vue'
 import logo from '@/assets/corporate/assets/app-logo.svg'
 

@@ -9,8 +9,6 @@
     "noImplicitAny": false,
     "skipLibCheck": true,
     "paths": {
-      "@southneuhof/sdk": ["./packages/sdk/src/index.ts"],
-      "@southneuhof/sdk/*": ["./packages/sdk/src/*"],
       "@southneuhof/sprindle": ["./packages/sprindle/src/index.ts"],
       "@southneuhof/sprindle/*": ["./packages/sprindle/src/*"]
     }

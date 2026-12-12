@@ -101,7 +101,7 @@ function watchPage(page, counters) {
 }
 
 async function waitForText(page, text) {
-  await page.getByText(text, { exact: true }).first().waitFor({ state: 'visible' })
+  await page.getByText(text, { exact: true }).filter({ visible: true }).first().waitFor({ state: 'visible' })
   await page.waitForLoadState('networkidle')
 }
 
@@ -173,13 +173,13 @@ async function checkFonts(browser, origin, counters) {
   await configureContext(context, origin, { counters, fontGate })
   const page = await context.newPage()
   watchPage(page, counters)
-  const fontRequest = page.waitForRequest((request) => /Geist.*\.otf(?:\?|$)/.test(new URL(request.url()).pathname))
+  const fontRequest = page.waitForRequest((request) => /\/google-sans-flex-latin(?:-[\w-]+)?\.woff2$/.test(new URL(request.url()).pathname))
   await page.goto(`${origin}/dashboard`, { waitUntil: 'domcontentloaded' })
   await page.getByText('Dashboard', { exact: true }).first().waitFor({ state: 'visible' })
   await fontRequest
   assert.equal(await page.getByText('Dashboard', { exact: true }).first().isVisible(), true)
-  const displays = await page.evaluate(() => [...document.fonts].filter((face) => face.family.includes('Geist Sans')).map((face) => face.display))
-  assert(displays.length > 0, 'Expected Geist Sans font faces')
+  const displays = await page.evaluate(() => [...document.fonts].filter((face) => face.family.includes('Google Sans Flex')).map((face) => face.display))
+  assert(displays.length > 0, 'Expected Google Sans Flex font faces')
   assert(
     displays.every((display) => display === 'swap'),
     `Expected swap displays, got ${displays.join(', ')}`

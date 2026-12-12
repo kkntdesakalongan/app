@@ -1,27 +1,26 @@
-import { randomUUID } from "node:crypto";
-import { defineRoute, notFound } from "@southneuhof/sprindle";
-import { eq } from "drizzle-orm";
-import { getDb } from "../../../../../db";
-import { tileStagingPrefix } from "../../../../../gis/tiles";
-import { requireOrgIdentity, requirePermission } from "../../../../../identity";
-import { readJsonBody } from "../../../../../request-body";
-import { createPresignedUpload } from "../../../../../storage/s3";
-import { gisData } from "../../gis-data.table";
-import { gisTileFilenameSchema, isGisTileDataset } from "../../schema";
+import { randomUUID } from 'node:crypto'
+import { gisTileFilenameSchema, isGisTileDataset } from '@kalongan/gis'
+import { defineRoute, notFound } from '@southneuhof/sprindle'
+import { eq } from 'drizzle-orm'
+import { z } from 'zod/v4'
+import { getDb } from '../../../../../db'
+import { tileStagingPrefix } from '../../../../../gis/tiles'
+import { requireOrgIdentity, requirePermission } from '../../../../../identity'
+import { createPresignedUpload } from '../../../../../storage/s3'
+import { gisData } from '../../gis-data.table'
 
 export const POST = defineRoute({
-  authorize: requirePermission("update-gis-data"),
-  openapi: { requestBody: gisTileFilenameSchema },
+  ...requirePermission('update-gis-data'),
+  input: gisTileFilenameSchema,
+  response: z.object({ data: z.object({ url: z.url(), key: z.string() }) }),
   action: async (args) => {
-    const { c } = args;
-    const code = c.req.param("id");
-    if (!code || !isGisTileDataset(code)) throw notFound();
-    gisTileFilenameSchema.parse(await readJsonBody(c));
-    const [row] = await getDb().select({ code: gisData.code }).from(gisData).where(eq(gisData.code, code));
-    if (!row) throw notFound();
-    const { userId } = await requireOrgIdentity(args);
-    const key = `${tileStagingPrefix(code, userId)}${randomUUID()}`;
-    const { url } = await createPresignedUpload({ key, contentType: "application/octet-stream", createOnly: true });
-    return c.json({ url, key });
+    const code = args.params.id
+    if (!isGisTileDataset(code)) throw notFound()
+    const [row] = await getDb().select({ code: gisData.code }).from(gisData).where(eq(gisData.code, code))
+    if (!row) throw notFound()
+    const { userId } = await requireOrgIdentity(args)
+    const key = `${tileStagingPrefix(code, userId)}${randomUUID()}`
+    const { url } = await createPresignedUpload({ key, contentType: 'application/octet-stream', createOnly: true })
+    return { data: { url, key } }
   },
-});
+})

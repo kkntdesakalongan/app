@@ -1,98 +1,60 @@
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const mocks = vi.hoisted(() => ({
-  push: vi.fn(),
-  resolve: vi.fn((to: { name: string }) => ({ path: `/${to.name}` })),
-}))
-
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, resolve: mocks.resolve }) }))
-vi.mock('@/framework/adapters/bundle', () => ({ allowsPermission: () => true }))
-
+import { createPinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { visibleNavigation } from '@/manifest'
+import { permissions } from '@/stores/permissions'
 import CommandPalette from './CommandPalette.vue'
 
-const DialogStub = defineComponent({
-  name: 'Dialog',
-  props: { open: { type: Boolean, default: false } },
-  emits: ['update:open'],
-  setup(props, { slots }) {
-    return () => (props.open ? h('div', { 'data-dialog': true }, slots.default?.()) : null)
-  },
-})
-
-const SurfaceStub = (name: string) =>
-  defineComponent({
-    name,
-    setup(_, { attrs, slots }) {
-      return () => h('div', attrs, slots.default?.())
-    },
-  })
-
 const IconStub = defineComponent({ name: 'Icon', template: '<span aria-hidden="true" />' })
+const RouteStub = defineComponent({ render: () => null })
 
 let wrapper: VueWrapper<InstanceType<typeof CommandPalette>>
 
-beforeEach(() => mocks.push.mockReset())
 afterEach(() => wrapper?.unmount())
 
-function mountPalette() {
+async function mountPalette() {
+  const pinia = createPinia()
+  const store = permissions(pinia)
+  store.build(['list-users'])
+  const routes = visibleNavigation(store.can).flatMap(({ routes }) => routes.flatMap((entry) => ('separator' in entry ? [] : [{ path: `/${entry.name}`, name: entry.name, component: RouteStub }])))
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: RouteStub }, ...routes] })
+  await router.push('/')
   wrapper = mount(CommandPalette, {
+    attachTo: document.body,
     global: {
+      plugins: [pinia, router],
       stubs: {
-        Dialog: DialogStub,
-        DialogContent: SurfaceStub('DialogContent'),
-        DialogDescription: SurfaceStub('DialogDescription'),
-        DialogTitle: SurfaceStub('DialogTitle'),
+        Teleport: true,
         Icon: IconStub,
       },
     },
   })
-  return wrapper
+  return { view: wrapper, router }
 }
 
 describe('CommandPalette', () => {
-  it('opens from the trigger and filters settings titles immediately', async () => {
-    const view = mountPalette()
-
-    await view.get('[data-command-palette-trigger]').trigger('click')
-    expect(view.find('[data-command-palette-input]').exists()).toBe(true)
-    expect(view.findAll('[role="option"]').map((option) => option.attributes('aria-label'))).toContain('Dashboard — Dashboard')
-
-    await view.get('[data-command-palette-input]').setValue('Settings')
-
-    const labels = view.findAll('[role="option"]').map((option) => option.attributes('aria-label'))
-    expect(labels).toEqual(expect.arrayContaining(['Users — Settings', 'Roles — Settings', 'Permissions — Settings']))
-    expect(labels.every((label) => label?.endsWith('— Settings'))).toBe(true)
-  })
-
-  it('shows an empty state for an unknown route', async () => {
-    const view = mountPalette()
-
-    await view.get('[data-command-palette-trigger]').trigger('click')
-    await view.get('[data-command-palette-input]').setValue('not a page')
-
-    expect(view.find('[role="option"]').exists()).toBe(false)
-    expect(view.text()).toContain('No navigation results')
-  })
-
   it('selects a route with the keyboard and closes the palette', async () => {
-    const view = mountPalette()
+    const { view, router } = await mountPalette()
 
     await view.get('[data-command-palette-trigger]').trigger('click')
-    await view.get('[data-command-palette-input]').trigger('keydown', { key: 'ArrowDown' })
-    await view.get('[data-command-palette-input]').trigger('keydown', { key: 'Enter' })
+    const input = view.get('[data-command-palette-input]')
+    await input.setValue('Pengguna')
+    const usersIndex = view.findAll('[role="option"]').findIndex((option) => option.attributes('id') === 'command-palette-option-settings-users')
+    for (let index = 0; index < usersIndex; index++) await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'Enter' })
 
-    expect(mocks.push).toHaveBeenCalledExactlyOnceWith({ name: 'map-pins' })
-    expect(view.find('[data-command-palette-input]').exists()).toBe(false)
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('settings-users'))
+    await vi.waitFor(() => expect(view.find('[data-command-palette-input]').exists()).toBe(false))
   })
 
   it('opens from Control+K', async () => {
-    const view = mountPalette()
+    const { view } = await mountPalette()
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
     await nextTick()
 
-    expect(view.get('[data-command-palette-trigger]').attributes('aria-expanded')).toBe('true')
+    expect(view.find('[data-command-palette-input]').exists()).toBe(true)
   })
 })

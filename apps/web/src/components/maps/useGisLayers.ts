@@ -1,10 +1,9 @@
 import { onMounted, ref, shallowRef } from 'vue'
-import { z } from 'zod/v4'
 import { PMTiles } from 'pmtiles'
-import { gisDatasets, gisFeatureCollectionSchema, isGisTileDataset } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
-import { apiUrl } from '@/framework/rpc'
+import { gisDatasets, gisFeatureCollectionSchema, isGisTileDataset, type GisDatasetCode } from '@kalongan/gis'
+import { api, apiUrl } from '@/framework/api'
 import { readGisTileArchive, type GisOverlay } from './gisRasterTiles'
-const recordSchema = z.object({ code: z.string(), name: z.string(), layers: z.array(z.string()), available: z.boolean() })
+const loadDatasets = api.collection('/public/gis-data')
 const layerLabels: Record<string, string> = {
   'batas-dusun': 'Batas Dusun',
   'penggunaan-lahan': 'Penggunaan Lahan',
@@ -24,10 +23,7 @@ export function useGisLayers() {
     loading.value = true
     error.value = ''
     try {
-      const response = await fetch(new URL('public/gis-data', apiUrl))
-      if (!response.ok) throw new Error('Daftar lapisan tidak dapat dimuat.')
-      const payload: unknown = await response.json()
-      const records = z.object({ data: z.array(recordSchema) }).parse(payload).data
+      const { data: records } = await loadDatasets()
       available.value = records.filter((record) => record.available).map((record) => record.code)
       if (selectDefault && available.value.includes('dusun-demografi')) {
         selectDefault = false
@@ -39,21 +35,20 @@ export function useGisLayers() {
       loading.value = false
     }
   }
-  async function load(code: string) {
+  async function load(code: GisDatasetCode) {
     if (datasets.value[code]) return
     const existing = pending.get(code)
     if (existing) return existing
     loadingCodes.value = [...loadingCodes.value, code]
     const request = (async () => {
-      const url = new URL(`public/gis-data/${encodeURIComponent(code)}`, apiUrl)
       if (isGisTileDataset(code)) {
-        const data = await readGisTileArchive(new PMTiles(`${url.href}/tiles`), code)
+        const url = new URL(`public/gis-data/${code}/tiles`, apiUrl)
+        const data = await readGisTileArchive(new PMTiles(url.href), code)
         datasets.value = { ...datasets.value, [code]: { kind: 'tiles', data } }
         return
       }
-      const response = await fetch(url)
-      if (!response.ok) throw new Error('Data lapisan tidak dapat dimuat. Coba lagi.')
-      const data = gisFeatureCollectionSchema.parse(await response.json())
+      const response = await api.call('GET', '/public/gis-data/{code}', { params: { path: { code } } })
+      const data = gisFeatureCollectionSchema.parse(response)
       datasets.value = { ...datasets.value, [code]: { kind: 'geojson', data } }
     })()
     pending.set(code, request)
@@ -64,7 +59,7 @@ export function useGisLayers() {
       loadingCodes.value = loadingCodes.value.filter((value) => value !== code)
     }
   }
-  async function toggle(id: string, code: string) {
+  async function toggle(id: string, code: GisDatasetCode) {
     if (selected.value.includes(id)) {
       selected.value = selected.value.filter((value) => value !== id)
       return

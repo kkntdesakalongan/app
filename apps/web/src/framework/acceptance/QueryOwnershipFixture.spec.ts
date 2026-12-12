@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { FrameworkPlugin, createFrameworkQueryClient, resetResourceRuntimeForTests } from '@southneuhof/loom'
+import { FrameworkPlugin, createFrameworkQueryClient } from '@southneuhof/loom'
 import Fixture from './QueryOwnershipFixture.vue'
 import { createRouteQueryAdapter } from '../adapters/query/routeQuery'
 
@@ -50,7 +50,6 @@ async function mountFixture() {
     unmount: () => {
       app.unmount()
       host.remove()
-      resetResourceRuntimeForTests()
     },
   }
 }
@@ -118,6 +117,8 @@ describe('query ownership acceptance fixture', () => {
     expect(Object.keys(view.query()).some((key) => key.startsWith('undefined'))).toBe(false)
     expect(view.query()['local.page']).toBeUndefined()
     expect(view.section('local-query').textContent).toContain('2 / 4')
+    const footer = view.section('local-query').querySelectorAll('tfoot td')
+    expect([...footer].map((cell) => cell.textContent)).toEqual(['Halaman', '2'])
     view.unmount()
   })
 

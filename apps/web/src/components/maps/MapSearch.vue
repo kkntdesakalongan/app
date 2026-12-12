@@ -2,15 +2,14 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { onClickOutside, useElementSize } from '@vueuse/core'
 import { CollapsibleContent, CollapsibleRoot } from 'reka-ui'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
-import SearchBox from '@southneuhof/loom/components/inputs/SearchBox.vue'
+import { Button, IconButton } from '@southneuhof/loom-m3-vue'
+import { Icon, SearchBox, type RemixIconName } from '@southneuhof/loom'
 
 export type MapSearchItem = {
   id: string
   title: string
   detail: string
-  icon: InstanceType<typeof Icon>['$props']['name']
+  icon: RemixIconName
   select: () => void | Promise<void>
 }
 
@@ -111,7 +110,7 @@ watch(query, () => {
                 @mousedown.prevent
                 @click="select(result)"
               >
-                <template #icon><Icon :name="result.icon" size="lg" /></template>
+                <template #leading><Icon :name="result.icon" size="lg" /></template>
                 <span class="min-w-0">
                   <span class="block truncate">{{ result.title }}</span>
                   <span class="block truncate text-xs font-normal text-on-surface-variant">{{ result.detail }}</span>
@@ -128,10 +127,11 @@ watch(query, () => {
         <SearchBox
           v-model="query"
           :debounced="false"
+          :clearable="false"
+          ariaLabel="Cari di peta"
           placeholder="Cari di peta"
           v-bind="{
             role: 'combobox',
-            'aria-label': 'Cari di peta',
             'aria-autocomplete': 'list',
             'aria-expanded': expanded,
             'aria-controls': expanded ? listId : undefined,
@@ -143,15 +143,16 @@ watch(query, () => {
           }"
           class="map-search-input items-center rounded-full pl-4 pr-12"
         />
-        <Button v-if="query" type="button" kind="icon" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-9 min-w-9 -translate-y-1/2" @click="clearQuery">
-          <template #icon><Icon name="close" /></template>
-        </Button>
+        <IconButton v-if="query" type="button" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-9 min-w-9 -translate-y-1/2" @click="clearQuery">
+          <Icon name="close" />
+        </IconButton>
       </div>
     </div>
   </CollapsibleRoot>
 </template>
 
 <style scoped>
+@reference "../../assets/main.css";
 .map-search-card,
 .map-search-result-size,
 .map-search-options {

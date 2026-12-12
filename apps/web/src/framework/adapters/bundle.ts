@@ -1,10 +1,10 @@
 import type { Router } from 'vue-router'
 import type { AccessAdapter, FrameworkAdaptersInput, UiAdapter } from '@southneuhof/loom'
-import { isStandardRowOperation } from '@southneuhof/loom'
 import { dataAdapter } from './data/normalize'
 import { createRouteQueryAdapter } from './query/routeQuery'
 import { useColorPreference } from '@/stores/colorpreference'
 import { permissions } from '@/stores/permissions'
+import { identity } from '@/framework/identity'
 import { assetAdapter } from './assets'
 
 /** True when the server-declared record operations include the operation. */
@@ -17,10 +17,9 @@ function hasOperationDeclaration(record: unknown): record is Record<string, unkn
   return typeof record === 'object' && record !== null && !Array.isArray(record) && Object.hasOwn(record, 'allowedOperations')
 }
 
-/** Uses server operations for row-scoped records and memory permissions elsewhere. */
 export const accessAdapter: AccessAdapter = {
   allows: ({ operation, permission, record }) => {
-    if (isStandardRowOperation(operation) && hasOperationDeclaration(record)) {
+    if ((operation === 'update' || operation === 'delete') && hasOperationDeclaration(record)) {
       return recordAllows(record, operation)
     }
     return allowsPermission(permission)
@@ -42,8 +41,8 @@ export function createFrameworkAdapters(router: Router): FrameworkAdaptersInput 
   return {
     data: dataAdapter,
     access: accessAdapter,
+    principalKey: () => identity.value?.userId,
     query: createRouteQueryAdapter(router),
-    queryDefaults: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
     ui: uiAdapter,
     assets: assetAdapter,
   }

@@ -4,4 +4,4 @@ import { useRoute } from 'vue-router'
 import { resource } from '../disaster-reports.resource'
 const route = useRoute('disaster-reports-edit')
 </script>
-<template><FormView v-bind="resource.update({ id: String(route.params.id) })" title="Edit disaster reports" /></template>
+<template><FormView :resource="resource" mode="edit" :id="route.params.id" title="Edit disaster reports" /></template>

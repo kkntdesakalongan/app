@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Spinner from '@southneuhof/loom/components/base/Spinner.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import { Button, CircularProgress, IconButton } from '@southneuhof/loom-m3-vue'
+import { Icon, type RemixIconName } from '@southneuhof/loom'
+import type { GisDatasetCode } from '@kalongan/gis'
 import { gisLayers } from './useGisLayers'
 
 const props = defineProps<{ available: string[]; selected: string[]; loading: boolean; loadingCodes: string[]; error: string }>()
-defineEmits<{ toggle: [id: string, code: string]; retry: [] }>()
+defineEmits<{ toggle: [id: string, code: GisDatasetCode]; retry: [] }>()
 
 const groups = {
   'batas-wilayah': { label: 'Batas Wilayah', icon: 'map-2', layerIds: ['batas-administrasi', 'batas-dusun'] },
@@ -24,7 +24,7 @@ const groups = {
   },
   'tanah-musnah': { label: 'Tanah Musnah', icon: 'landscape', layerIds: ['area-longsor', 'area-terdampak', 'persil-tanah'] },
   progeo: { label: 'Progeo', icon: 'heart-pulse', layerIds: ['dusun-demografi', 'dusun-komoditas', 'posyandu', 'puskesmas'] },
-} satisfies Record<string, { label: string; icon: InstanceType<typeof Icon>['$props']['name']; layerIds: (typeof gisLayers)[number]['id'][] }>
+} satisfies Record<string, { label: string; icon: RemixIconName; layerIds: (typeof gisLayers)[number]['id'][] }>
 
 const layersById = new Map(gisLayers.map((layer) => [layer.id, layer]))
 const activeGroupKey = ref<keyof typeof groups | null>(null)
@@ -84,19 +84,16 @@ function makeInert(element: Element) {
         </div>
         <div v-else class="gis-layer-list">
           <div class="sticky top-0 z-10 flex items-center gap-1 bg-surface-container">
-            <Button
+            <IconButton
               type="button"
-              kind="icon"
               variant="standard"
               ariaLabel="Kembali ke grup lapisan"
               v-bind="{ 'aria-describedby': headingId, 'data-layer-group-back': '' }"
               class="focus-visible:outline-offset-[-2px]"
               @click="showGroup(null)"
             >
-              <template #icon
-                ><span aria-hidden="true"><Icon name="arrow-left" size="2xl" /></span
-              ></template>
-            </Button>
+              <span aria-hidden="true"><Icon name="arrow-left" size="2xl" /></span>
+            </IconButton>
             <h2 :id="headingId" class="min-w-0 break-words text-sm font-medium">{{ activeGroup.label }}</h2>
           </div>
           <div role="group" :aria-labelledby="headingId" class="grid gap-1">
@@ -112,7 +109,7 @@ function makeInert(element: Element) {
               v-bind="{ role: 'checkbox', 'aria-checked': selected.includes(layer.id) }"
               @update:selected="$emit('toggle', layer.id, layer.code)"
             >
-              <template #icon>
+              <template #leading>
                 <span aria-hidden="true"><Icon :name="selected.includes(layer.id) ? 'checkbox' : 'checkbox-blank'" size="lg" /></span>
               </template>
               <span class="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
@@ -121,7 +118,7 @@ function makeInert(element: Element) {
                   <span v-if="!loading && !available.includes(layer.code)" class="block text-xs">Belum diunggah</span>
                 </span>
                 <span v-if="loadingCodes.includes(layer.code) && selected.includes(layer.id)" role="status" :aria-label="`Memuat ${layer.label}`">
-                  <Spinner class="h-4 w-4 !min-h-0 shrink-0" />
+                  <CircularProgress :size="16" />
                 </span>
               </span>
             </Button>

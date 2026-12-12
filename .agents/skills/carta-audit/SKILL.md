@@ -5,82 +5,50 @@ description: Audit Sprindle and Loom against the Carta quality profile. For appl
 
 # Carta audit
 
-Audit one declared Carta revision. Produce one completed worksheet per audit
-under `audits/<date>-<commit>/CARTA-AW-1.md`. Work the audit inside the current
-repository; do not edit framework behavior to pass it.
+Evaluate the framework profile based on ISO/IEC 25010:2023. Audit one revision of
+Sprindle and Loom. Framework owns its primitives, public contracts, defaults,
+and extension seams. For shared responsibilities, audit the seam and its
+documented guarantees. The consumer owns application policy and deployment.
 
-Read [references/quality-profile.md](references/quality-profile.md) first for the boundary between framework,
-shared, and consumer responsibility. Read
-[references/quality-requirements.md](references/quality-requirements.md) for the GATE set. Read
-[references/quality-measures.md](references/quality-measures.md) for the measure registry and ratified
-budgets. Copy [references/audit-worksheet.md](references/audit-worksheet.md) into the audit folder and fill
-that copy.
+1. Copy the [worksheet](references/audit-worksheet.md) to
+   `audits/YYYY-MM-DD-<short-sha>/CARTA-AW-1.md`. Record baseline and audit
+   purpose. Reassess classification when public obligations, consumer boundaries,
+   supported platforms, distributions, or usage change.
+2. Exercise each worksheet criterion. Use the [wire protocol](../../../docs/architecture/carta-wire-protocol.md)
+   and the [Sprindle](../../../packages/sprindle/CATALOG.md) and [Loom](../../../packages/loom/CATALOG.md) catalogs.
+   Use real runtime and type fixtures, clean installs, browser/keyboard checks,
+   dependency and API diffs, and trace reviews as applicable. Record commands,
+   environment, fixture, counters, observed behavior, and relevant source.
+3. Run `pnpm install --frozen-lockfile` in a clean checkout. Run package
+   `lint`, `type-check`, and `test` for both workspaces with `pnpm --filter`.
+   Run `pnpm run check:surface-architecture` and Loom `test:browser`.
+   Use the app migration fixture for Sprindle database rows.
+4. Record the release policy and fixtures for scaling, capacity, supported
+   versions, keyboard/accessibility, and public API changes. Missing evidence,
+   required budget, or policy gives NOT VERIFIED. A baseline can propose budgets
+   but cannot ratify them.
+5. Mark `CAR-IC-REC-01`, `CAR-IC-ENG-01`, and `CAR-FL-REP-01` advisory.
+   All other worksheet requirements are gates. PASS requires all applicable
+   gates to pass. An approved exception can authorize release without changing
+   the technical verdict. Keep framework changes outside the audit.
 
-## 1. Open
+## Ratified performance budgets
 
-Create `audits/<date>-<commit>/` from the audit date and Carta commit SHA.
-Copy [references/audit-worksheet.md](references/audit-worksheet.md) to `audits/YYYY-MM-DD-<short-sha>/CARTA-AW-1.md`
-and fill sections A through H there. Record commit, date, auditors, toolchain
-(Node 24 Active LTS, pnpm, compilers), runner class, baseline, and purpose
-(routine, release, change-focused, or baseline). Stop on a missing value a
-verdict depends on; a blank required budget yields `NOT VERIFIED` for its
-requirement.
+Use Node 24, pnpm 12.1.0, the Ubuntu CI runner class, a clean checkout and
+frozen lockfile. Keep fixtures and commands consistent across runs.
 
-Confirm the profile still fits: check the reassessment triggers in
-[references/quality-profile.md](references/quality-profile.md) before judging. When a trigger holds,
-reassess the affected classification first and record the decision in the
-audit folder.
+| Fixture | Budget |
+|---|---|
+| Sprindle types, 1–2 resources | Median of 3: ≤ 2048 MiB peak RSS, ≤ 60 s |
+| Sprindle types, 25 resources with scopes/relations | Median of 3: ≤ 3072 MiB, ≤ 150 s |
+| Loom types, one table and form | Median of 3: ≤ 3072 MiB, ≤ 120 s |
+| Loom types, large table and 100 fields | Median of 3: ≤ 4096 MiB, ≤ 240 s |
+| Sprindle list/detail/write | p50 ≤ 50 ms, p95 ≤ 150 ms, documented queries and no undocumented N+1. Use 3 warm-up and 5 measured runs of 500 requests. |
+| Loom table, 1000 rows | Render p50 ≤ 1000 ms, sort/filter p95 ≤ 500 ms over 3 Chromium runs |
+| Loom form, 100 fields | Render p50 ≤ 800 ms, input/validation p95 ≤ 200 ms over 3 Chromium runs |
+| Server and browser, 1000 lifecycles | ≤ 10 MiB retained, zero leaked handles/listeners, no upward trend |
 
-## 2. Run each applicable row
-
-Cover every applicable worksheet row: all GATE rows plus the ADVISORY rows
-`CAR-IC-REC-01`, `CAR-IC-ENG-01`, and `CAR-FL-REP-01`. An ADVISORY finding is
-recorded and prioritized but never blocks the profile verdict on its own. Score
-each row `PASS`, `FAIL`, `NOT VERIFIED`, or permitted `N/A`, with evidence
-and remediation. For worksheet section 9, confirm each `OUT` item against its
-reassessment trigger and record `OUT retained` or the reclassification; never
-assume. `NOT VERIFIED` is non-passing for a GATE row.
-
-Name the folder `audits/YYYY-MM-DD-<short-sha>/`, using the full SHA in
-section A when a tag is absent.
-
-Run automatable checks with repository commands from a clean checkout.
-Framework scope is `packages/sprindle` and `packages/loom` only:
-
-- `pnpm install --frozen-lockfile`, then package-scoped
-  `pnpm --filter @southneuhof/sprindle <lint|type-check|test>` and
-  `pnpm --filter @southneuhof/loom <lint|type-check|test>`;
-- Loom browser rows use `pnpm --filter @southneuhof/loom test:browser`
-  (Playwright/Chromium); Sprindle DB-backed rows use the `apps/api`
-  `db:migrate` fixture with declared services only.
-- Record the exact command, commit, and relevant working-tree state.
-
-Rows that name an external fixture or policy define it in the audit folder
-when no repository source exists yet: `PERFORMANCE-FIXTURES` for
-`CAR-PE-CAP-01`, `COMPATIBILITY-AND-SUPPORT` matrix cells for `CAR-CO-INT-01`,
-`ACCESSIBILITY-PROFILE` cases for `CAR-IC-OPE-01` and `CAR-IC-INC-01`, and
-`PUBLIC-API-POLICY` for `CAR-MA-MODIF-02`. A row whose fixture or policy is
-still undefined is `NOT VERIFIED`, never assumed.
-
-Run expert-review rows with the worksheet prompts and the measure template in
-[references/quality-measures.md](references/quality-measures.md): prescribed questions, sampled paths,
-contradicting evidence, consumer impact, verdict, and finding. A vague
-statement such as "architecture looks clean" is not evidence.
-
-## 3. Judge by the boundary
-
-Fail Carta only when its primitive, invariant, wrapper, type contract,
-default behavior, or extension seam makes the property unsafe, incorrect,
-unusable, or impractical for consumers. Do not fail Carta for a consumer
-application gap listed in the worksheet scope guardrails. Record approved
-exceptions with requirement, reason, risk, compensating control, owner,
-expiry, and approval in the findings register; an exception does not convert
-a technical failure into `PASS`.
-
-## 4. Close
-
-Complete the summary table, findings register, and evaluator statement in the
-audit copy. Carta satisfies the profile only when every applicable GATE is
-`PASS`. Report the release decision (`Allow`, `Block`, or `Allow with
-approved exception`) plus every failed check, blocked row, and unverified
-result.
+Record type instantiations, time, RSS, growth, and clean/incremental build time
+where applicable. For security and compatibility gates, require zero unintended
+data leaks or scope bypasses, no expired exceptions, and all required matrix
+and accessibility cases passing. Keep approved threshold changes reviewable.

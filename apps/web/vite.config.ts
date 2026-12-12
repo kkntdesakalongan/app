@@ -1,91 +1,191 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig, loadEnv } from 'vite'
+import { loadEnv, runnerImport, type Plugin } from 'vite'
+import { configDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite'
 import VueRouter from 'vue-router/vite'
-import { schemaBoundaryPlugin } from './scripts/schema-boundary.mjs'
+import { viteApiSync } from './scripts/vite-api-sync.mjs'
 import { fileRouteOptions } from './src/router/file-routing/options'
-import { navigation } from './src/manifest/navigation'
 
-// https://vitejs.dev/config/
-export default defineConfig(({ command, mode }) => {
+const legacyLoomColors: Plugin = {
+  name: 'carta:legacy-loom-colors',
+  enforce: 'pre',
+  transform: {
+    filter: { id: /\/packages\/loom\/src\/.*\.vue$/ },
+    handler(source) {
+      const code = source.replace(/rgb\((var\(--md-sys-color-[\w-]+\))(?:\s*\/\s*(\d*\.?\d+)(%)?)?\)/g, (_match, color: string, opacity?: string, percent?: string) => {
+        if (opacity === undefined) return color
+        const weight = percent ? `${opacity}%` : `calc(${opacity} * 100%)`
+        return `color-mix(in srgb, ${color} ${weight}, transparent)`
+      })
+      if (code !== source) return { code, map: null }
+    },
+  },
+}
+
+const remixIconWoff2: Plugin = {
+  name: 'carta:remix-icon-woff2',
+  enforce: 'pre',
+  transform: {
+    filter: { id: /\/remixicon\/fonts\/remixicon\.css$/ },
+    handler(source) {
+      return source.replace(/(@font-face\s*\{[^}]*?)\bsrc:[\s\S]*?\bfont-display:/, '$1src: url("remixicon.woff2") format("woff2");\n  font-display:')
+    },
+  },
+}
+
+const domSpecs = [
+  'components/**/*.spec.ts',
+  'framework/acceptance/*.spec.ts',
+  'framework/adapters/{bundle,data/normalize}.spec.ts',
+  'framework/identity.spec.ts',
+  'router/__tests__/{guards,navigation,nested-navigation}.spec.ts',
+  'routes/**/*.spec.ts',
+]
+
+const isolatedDomSpecs = ['routes/(public)/auth/login/index.route.spec.ts', 'router/__tests__/guards.spec.ts']
+const domEnvironment = {
+  environment: 'jsdom',
+  setupFiles: [fileURLToPath(new URL('./src/test/setup.ts', import.meta.url))],
+}
+
+export default defineConfig(async ({ command, mode }) => {
+  const isTest = Boolean(process.env.VITEST)
   const env = loadEnv(mode, process.cwd(), '')
   const rawPort = env.WEB_PORT
   const port = rawPort === undefined || rawPort === '' ? Number.NaN : Number(rawPort)
-  if (command === 'serve' && !process.env.VITEST) {
+  if (command === 'serve' && !isTest) {
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       throw new Error('WEB_PORT is missing or invalid in apps/web/.env. Set WEB_PORT to a port 1-65535.')
     }
   }
   const validPort = Number.isInteger(port) && port >= 1 && port <= 65535 ? port : undefined
-  const schemaBoundary = schemaBoundaryPlugin()
+  const apiSync = viteApiSync()
+  if (!isTest) await apiSync.start()
+  const routePlugin =
+    !isTest &&
+    VueRouter(
+      fileRouteOptions(
+        (await runnerImport<typeof import('./src/manifest/navigation')>('./src/manifest/navigation.ts', { root: fileURLToPath(new URL('.', import.meta.url)), configFile: false })).module.navigation
+      )
+    )
   return {
-    envPrefix: ['VITE_'],
+    envPrefix: ['VITE_', 'GOOGLE_MAP_API_KEY'],
     server: {
       port: validPort,
       strictPort: true,
+      headers: {
+        'Cache-Control': 'no-store',
+      },
     },
     preview: {
       port: validPort,
       strictPort: true,
     },
     plugins: [
-      schemaBoundary,
-      VueRouter(fileRouteOptions(navigation)),
+      !isTest && apiSync,
+      remixIconWoff2,
+      !isTest && tailwindcss(),
+      legacyLoomColors,
+      routePlugin,
       vue({
         script: {
           defineModel: true,
         },
       }),
     ],
-    optimizeDeps: {
+    build: {
+      modulePreload: {
+        polyfill: false,
+        resolveDependencies: (_filename, dependencies, { hostType }) => (hostType === 'html' ? dependencies.filter((file) => file.startsWith('assets/vendor-')) : dependencies),
+      },
       rolldownOptions: {
-        plugins: [schemaBoundary],
+        treeshake: {
+          moduleSideEffects: [
+            { test: /\/(?:packages\/loom|node_modules\/@southneuhof\/loom-m3-vue)\/src\/index\.ts$/, sideEffects: false },
+            { test: /\/packages\/loom\/src\/(?!components\/inputs\/RichTextInput\.vue$)[^?]+\.vue$/, sideEffects: false },
+            { test: /\/packages\/loom\/src\/(?:adapters\/plugin|renderers\/form)\.ts$/, sideEffects: false },
+            { test: /\/packages\/spool\/src\/vue\/(?:index|print|xlsx)\.ts$/, sideEffects: false },
+            { test: /\/exceljs\/dist\/exceljs\.bare\.min\.js$/, sideEffects: false },
+          ],
+        },
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'vendor', test: /\/node_modules\/(?:@vue\/|vue\/|vue-router\/|pinia\/|tailwind-merge\/)/ },
+              { name: 'startup', tags: ['$initial'], includeDependenciesRecursively: false },
+              {
+                name: 'spool-renderers',
+                test: /\/packages\/spool\/src\/(?:workbook|(?:vue\/)?document)\.ts$/,
+                includeDependenciesRecursively: false,
+              },
+              {
+                name: 'authenticated',
+                test: /\/apps\/web\/src\/(?:framework\/authenticated\.ts$|routes\/\(authenticated\)\/authenticated\.layout\.vue(?:\?|$))/,
+              },
+              {
+                name: 'loom-list',
+                test: /\/packages\/loom\/src\/components\/views\/ListView\.vue(?:\?|$)/,
+              },
+            ],
+          },
+        },
       },
     },
-    worker: {
-      plugins: () => [schemaBoundaryPlugin()],
+    optimizeDeps: {
+      include: ['vue', 'vue-router', 'vue-router/experimental', 'pinia', 'zod', 'zod/v4', 'date-fns', 'openapi-fetch', 'vue-sonner', 'tailwind-merge', 'dompurify', 'vuedraggable', '@vueuse/core'],
     },
     resolve: {
       dedupe: ['vue', 'vue-router'],
       alias: [
+        { find: /^exceljs$/, replacement: 'exceljs/dist/exceljs.bare.min.js' },
         {
           find: '@',
           replacement: fileURLToPath(new URL('./src', import.meta.url)),
         },
-        {
-          find: /^@southneuhof\/loom$/,
-          replacement: fileURLToPath(new URL('../../packages/loom/src/index.ts', import.meta.url)),
-        },
-        {
-          find: /^@southneuhof\/loom\//,
-          replacement: fileURLToPath(new URL('../../packages/loom/src/', import.meta.url)),
-        },
-        {
-          find: /^@southneuhof\/sdk$/,
-          replacement: fileURLToPath(new URL('../../packages/sdk/src/index.ts', import.meta.url)),
-        },
-        {
-          find: /^@southneuhof\/sdk\//,
-          replacement: fileURLToPath(new URL('../../packages/sdk/src/', import.meta.url)),
-        },
       ],
     },
-    esbuild: {
-      jsxFactory: 'h',
-      jsxFragment: 'Fragment',
-    },
+    esbuild: isTest
+      ? undefined
+      : {
+          jsxFactory: 'h',
+          jsxFragment: 'Fragment',
+        },
     test: {
-      environment: 'jsdom',
-      setupFiles: [fileURLToPath(new URL('./src/test/setup.ts', import.meta.url))],
+      css: false,
+      experimental: { fsModuleCache: true },
+      env: { VITE_API_URL: 'https://api.test' },
+      isolate: false,
+      maxWorkers: 2,
+      pool: 'threads',
       testTimeout: 30000,
       hookTimeout: 30000,
       teardownTimeout: 10000,
-      poolOptions: {
-        forks: {
-          maxWorkers: 2,
+      projects: [
+        {
+          extends: true,
+          test: { name: 'node', exclude: [...configDefaults.exclude, ...domSpecs] },
         },
-      },
+        {
+          extends: true,
+          test: {
+            ...domEnvironment,
+            name: 'dom',
+            include: domSpecs,
+            exclude: [...configDefaults.exclude, ...isolatedDomSpecs],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            ...domEnvironment,
+            name: 'dom-isolated',
+            include: isolatedDomSpecs,
+            isolate: true,
+          },
+        },
+      ],
     },
   }
 })

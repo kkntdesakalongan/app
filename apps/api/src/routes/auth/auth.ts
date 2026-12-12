@@ -1,9 +1,11 @@
+import { apiBasePath } from '../../base-path'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
-import { betterAuth } from 'better-auth'
-import { eq } from 'drizzle-orm'
-import { getDb } from '../../db'
+import { betterAuth } from 'better-auth/minimal'
+import { and, eq } from 'drizzle-orm'
+import { z } from 'zod/v4'
+import { getDb, type Db } from '../../db'
 import { users } from '../(authenticated)/users/users.table'
-import { accounts, sessions, verifications } from './auth.entity'
+import { accounts, sessions, verifications } from './auth.table'
 
 const schema = { users, sessions, accounts, verifications }
 
@@ -13,18 +15,46 @@ function requiredEnv(name: 'BETTER_AUTH_SECRET' | 'BETTER_AUTH_URL') {
   return value
 }
 
-export function createAuth({ allowSignUp = false }: { allowSignUp?: boolean } = {}) {
+function createAuth(db: Db, allowSignUp: boolean) {
+  const adapter = drizzleAdapter(db, { provider: 'pg', schema, usePlural: true })
   return betterAuth({
     secret: requiredEnv('BETTER_AUTH_SECRET'),
     baseURL: requiredEnv('BETTER_AUTH_URL'),
+    basePath: `${apiBasePath}/api/auth`,
     trustedOrigins: process.env.APP_ORIGIN ? [process.env.APP_ORIGIN] : [],
-    database: drizzleAdapter(getDb(), { provider: 'pg', schema, usePlural: true }),
+    database: (options) => {
+      const database = adapter(options)
+      const findOne = database.findOne
+      database.findOne = async <T>(args: Parameters<typeof findOne>[0]): Promise<T | null> => {
+        const [filter] = args.where
+        if (args.model !== 'session' || args.join?.user !== true || args.select ||
+          args.where.length !== 1 || filter?.field !== 'token' ||
+          (filter.operator && filter.operator !== 'eq') || typeof filter.value !== 'string') return findOne<T>(args)
+
+        const [row] = await db.select({
+          session: sessions,
+          user: {
+            id: users.id,
+            name: users.name,
+            email: users.email,
+            emailVerified: users.emailVerified,
+            image: users.image,
+            createdAt: users.createdAt,
+            updatedAt: users.updatedAt,
+          },
+        }).from(sessions)
+          .innerJoin(users, and(eq(users.id, sessions.userId), eq(users.statusCode, 'active')))
+          .where(eq(sessions.token, filter.value))
+        return row ? { ...row.session, user: row.user } as T : null
+      }
+      return database
+    },
     emailAndPassword: { enabled: true, disableSignUp: !allowSignUp },
     databaseHooks: {
       session: {
         create: {
           before: async (session) => {
-            const user = (await getDb().select({ statusCode: users.statusCode }).from(users).where(eq(users.id, session.userId)).limit(1))[0]
+            const user = (await db.select({ statusCode: users.statusCode }).from(users).where(eq(users.id, session.userId)).limit(1))[0]
             return user?.statusCode === 'active'
           },
         },
@@ -33,7 +63,35 @@ export function createAuth({ allowSignUp = false }: { allowSignUp?: boolean } = 
   })
 }
 
-let auth: ReturnType<typeof createAuth> | undefined
+const auth = new WeakMap<Db, ReturnType<typeof createAuth>>()
+const signUpAuth = new WeakMap<Db, ReturnType<typeof createAuth>>()
+
 export function getAuth() {
-  return (auth ??= createAuth())
+  const db = getDb()
+  const current = auth.get(db) ?? createAuth(db, false)
+  auth.set(db, current)
+  return current
+}
+
+export function getSignUpAuth() {
+  const db = getDb()
+  const current = signUpAuth.get(db) ?? createAuth(db, true)
+  signUpAuth.set(db, current)
+  return current
+}
+
+
+const providerErrorSchema = z.object({ code: z.string().optional(), message: z.string().optional() })
+
+export async function authResponse(request: Request) {
+  const response = await getAuth().handler(request)
+  if (response.status < 400) return response
+
+  const headers = new Headers(response.headers)
+  headers.delete('Content-Length')
+  headers.delete('Content-Type')
+  const options = { status: response.status, headers }
+  if (response.status >= 500) return Response.json({ error: 'internal_error' }, options)
+  const { data } = providerErrorSchema.safeParse(await response.json().catch(() => undefined))
+  return Response.json({ error: data?.code ?? 'auth_error', ...(data?.message ? { message: data.message } : {}) }, options)
 }

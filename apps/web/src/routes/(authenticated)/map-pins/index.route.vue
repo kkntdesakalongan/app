@@ -2,4 +2,4 @@
 import { ListView } from '@southneuhof/loom'
 import { resource } from './map-pins.resource'
 </script>
-<template><ListView v-bind="resource.list()" title="Pin Peta" /></template>
+<template><ListView :resource="resource" title="Pin Peta" /></template>

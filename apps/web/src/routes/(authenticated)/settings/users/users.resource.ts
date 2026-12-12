@@ -1,91 +1,68 @@
-import { defineDetail, defineForm, defineResource, defineTable } from '@southneuhof/loom'
-import { roles } from '../roles/roles.resource'
+import { defineResource } from '@southneuhof/loom'
 import { appDisplayPresets } from '@/configs/display-presets'
 import { appInputPresets } from '@/configs/input-presets'
 import { appLabels } from '@/configs/labels'
-import { usersActions } from './users.actions'
-import { createUserFormSchema, userRecordSchema, userUpdateFormSchema } from './users.schema'
+import { api, collectionQueryFields } from '@/framework/api'
+import { userRoutes } from '@/framework/routeAccess'
+import { z } from 'zod/v4'
+import { createUserFormSchema, userUpdateFormSchema } from './users.schema'
 
-const userLabels = { ...appLabels, roleIds: 'Roles', password: 'Password', createdAt: 'Created At', updatedAt: 'Updated At' }
-
-const usersTable = defineTable({
-  schema: userRecordSchema,
-  labels: userLabels,
-  columns: {
-    name: { sortable: true },
-    email: { sortable: true },
-    statusCode: { ...appDisplayPresets.statusCode, align: 'center' },
-    createdAt: { ...appDisplayPresets.createdAt, class: 'min-w-max whitespace-nowrap' },
-  },
-})
-
-const userDetail = defineDetail({
-  schema: userRecordSchema,
-  labels: userLabels,
-  fields: {
-    name: {},
-    email: {},
-    statusCode: appDisplayPresets.statusCode,
-    createdAt: appDisplayPresets.createdAt,
-    updatedAt: appDisplayPresets.updatedAt,
-  },
-})
-
-const userCreateForm = defineForm({
-  schema: createUserFormSchema,
-  labels: userLabels,
-  fields: {
-    name: appInputPresets.name,
-    email: appInputPresets.email,
-    password: { renderer: 'text', props: { type: 'password' } },
-    roleIds: {
-      renderer: 'checkbox-group',
-      props: {
-        load: roles.actions.list,
-        pick: 'id',
-        view: 'name',
-        searchParameters: { active: true },
-      },
-    },
-  },
-  submit: usersActions.create,
-})
-
-const userUpdateForm = defineForm({
-  schema: userUpdateFormSchema,
-  labels: userLabels,
-  fields: { name: appInputPresets.name, statusCode: appInputPresets.statusCode },
-})
+const recordSchema = api.recordSchema('/users/detail/{id}')
+const loadDetail = api.record('/users/detail/{id}')
+const querySchema = z.object({ ...collectionQueryFields, sort: z.enum(['name', 'email']).optional() })
+const loadRoleOptions = api.collection('/roles/list')
 
 export const users = defineResource({
   key: 'users',
-  identity: (record: { id: string }) => record.id,
+  identity: (record: z.output<typeof recordSchema>) => record.id,
+  fields: {
+    name: { label: appLabels.name, input: appInputPresets.name },
+    email: { label: appLabels.email, input: appInputPresets.email },
+    statusCode: { label: appLabels.statusCode, display: appDisplayPresets.statusCode, input: appInputPresets.statusCode },
+    createdAt: { label: 'Created At', display: appDisplayPresets.createdAt },
+    updatedAt: { label: 'Updated At', display: appDisplayPresets.updatedAt },
+    password: { label: 'Password', input: { renderer: 'text', props: { type: 'password' } } },
+    roleIds: {
+      label: 'Roles',
+      input: {
+        renderer: 'checkbox-group',
+        props: {
+          source: { key: 'roles', operation: 'active-options', scope: { pageSize: 200 }, load: async (context) => (await loadRoleOptions(context)).data.filter((role) => role.active) },
+          pick: 'id',
+          view: 'name',
+        },
+      },
+    },
+  },
   list: {
-    permission: 'view-users',
-    route: { name: 'settings-users' },
-    table: { ...usersTable, load: usersActions.list },
+    ...userRoutes.list,
+    querySchema,
+    load: api.collection('/users/list'),
+    columns: {
+      name: { sortable: true },
+      email: { sortable: true },
+      statusCode: { align: 'center' },
+      createdAt: { class: 'min-w-max whitespace-nowrap' },
+    },
   },
   create: {
-    permission: 'create-users',
-    route: { name: 'settings-users-create' },
-    form: userCreateForm,
+    ...userRoutes.create,
+    schema: createUserFormSchema,
+    fields: ['name', 'email', 'password', 'roleIds'],
+    submit: (body: z.output<typeof createUserFormSchema>) => api.call('POST', '/users/create', { body }),
   },
   detail: {
-    permission: 'view-users',
-    route: { name: 'settings-users-detail', params: (id) => ({ userId: String(id) }) },
+    ...userRoutes.detail,
     title: 'User Detail',
-    detail: () => ({ ...userDetail, load: usersActions.detail }),
+    load: loadDetail,
+    fields: ['name', 'email', 'statusCode', 'createdAt', 'updatedAt'],
   },
   update: {
-    permission: 'update-users',
-    route: { name: 'settings-users-edit', params: (id) => ({ userId: String(id) }) },
-    form: ({ id }) => ({
-      ...userUpdateForm,
-      load: async (context) => {
-        const record = await usersActions.detail(context)
-        return record ? { name: record.name, statusCode: record.statusCode } : undefined
-      },
-      submit: (output: (typeof userUpdateFormSchema)['_output']) => usersActions.update(id, output),
-    }),
+    ...userRoutes.update,
+    schema: userUpdateFormSchema,
+    fields: ['name', 'statusCode'],
+    load: loadDetail,
+    toDraft: ({ name, statusCode }) => ({ name, statusCode }),
+    submit: (body: z.output<typeof userUpdateFormSchema>, { id }) => api.call('PATCH', '/users/update/{id}', { params: { path: { id } }, body }),
   },
 })

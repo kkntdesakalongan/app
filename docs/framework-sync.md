@@ -1,20 +1,13 @@
 # Framework sync
 
-Carta is the project template. Projects start private with full history, then
-sync framework packages as subtrees. Application code and root tooling stay
-under project control. Apply changes there when the update requires them.
-Preserve unrelated project files and local environment values.
+Carta projects start with private repositories and full history. Package
+subtrees are `packages/loom`, `packages/sprindle`, `packages/spool`, and
+`packages/utilities`. Projects own apps, root tooling, work records, and
+environment files. Preserve local settings and project behavior.
 
-## Sync boundary
-
-| Updated from package repositories | Owned by the project |
-|---|---|
-| `packages/loom`, `packages/sprindle`, `packages/spool`, `packages/utilities`, `packages/sdk` | `apps/api`, `apps/web` |
-|  | Root tooling, `.github/workflows`, `plans/`, and project documents |
-| Skills live separately at `southneuhof/skills` (`skills/<name>/`) | `.env`, `.env.test`, `.env.e2e` secrets |
-
-Router integration under `apps/web` is project-owned. When an update changes
-the routing contract, adapt the project routes and check their behavior.
+Spool uses its `carta` branch for the subtree and `main` for its standalone
+npm release. Other packages use `main` when present, then the remote default.
+`pnpm packages:status` reads sources and branches without changing remotes.
 
 ## Start a project from Carta
 
@@ -29,81 +22,25 @@ git push -u origin main
 
 ## Update Carta packages in a project
 
-### Authorization
+An update request authorizes package pulls, local merge commits, conflict
+resolution, and required changes to apps or tooling. Ask only for unresolved
+product decisions. Continue independent work. Pushes, publication, production
+changes, unrelated deletion, and whole-repository merges need explicit scope.
 
-A user request to update Carta authorizes package updates, local merge commits,
-conflict resolution, and changes to application code or root tooling required
-by the new contract. Preserve the intended behavior of local work. Local
-changes and merge conflicts are work to resolve, not reasons to stop.
+1. Read `package.json` and `scripts/package-repos.mjs` for update sources and branches.
+2. Inspect branch, status, and diff. Record the starting commit and package revisions. Create a local backup branch. Stash tracked and untracked work by name, record its commit ID, and keep ignored files in place. Start the update with a clean tree and recovery references.
+3. Run `pnpm carta:update`. Resolve conflicts against the new contract and preserve local behavior. Finish the merge and rerun the command for remaining packages. Account for every requested package and report skips.
+4. Read fetched changes and migration instructions. Adapt affected callers, apps, and tooling with their owning skills. Sync changed backend contracts with the [wire protocol](architecture/carta-wire-protocol.md). Check changed project routes.
+5. Apply saved work with `git stash apply --index` and the recorded ID. Resolve conflicts, compare with the saved changes, and retain the stash.
+6. With local work restored, install dependencies and run current root type checks and tests plus required package or behavior checks. Run `git diff --check` and inspect final status.
+7. Report package revisions before and after, required local adaptations, recovery references, check results, and blocked or unverified steps.
 
-Ask the user only when a conflict requires a product decision that the available
-context cannot resolve. Continue independent work while that decision is open.
-Report access or tool failures with the exact blocked step. Pushes, publication,
-production changes, and deletion of unrelated work need separate authorization.
+## Promote framework changes
 
-### Procedure
+Keep project-specific changes as marked local commits (for example `local-patch:`).
+Split only framework changes intended for adoption, push the split branch to
+`southneuhof/carta`, and open a review PR. Use [the workflow template](promote-to-carta.template.yml).
+Projects pull from Carta after maintainer review.
 
-1. Read `package.json` and `scripts/package-repos.mjs` to identify the update
-   command, package sources, and target branches. Use the package sources for
-   a normal Carta update. A whole-repository merge needs an explicit request.
-2. Inspect `git status --short`, the current branch, and local differences.
-   Record the starting commit and package revisions, and create a local backup
-   branch. If there are
-   uncommitted changes, save tracked and untracked work with a named Git stash
-   and record its commit ID. Keep ignored files in place. Proceed when the
-   working tree is clean and all saved work has a recovery reference.
-3. Run `pnpm carta:update`. If a package pull stops with conflicts, inspect both
-   changes and resolve each conflict against the new contract while preserving
-   local behavior. Complete the merge, then run the update command again to
-   process the remaining packages. Check that each requested package was
-   processed; report any package that the script skips.
-4. Read the fetched changes and any supplied migration instructions. Adapt
-   affected callers, application code, and root tooling to the new contract.
-   Use the applicable API or UI skill for those changes. This step is complete
-   when each affected use follows the new contract and retains local behavior.
-5. If work was saved in a stash, restore it with `git stash apply --index` using
-   the recorded ID. Resolve any conflicts and retain the stash as a recovery
-   copy. Check the result against the saved changes so no local work is lost.
-6. Run dependency installation, type checks, and tests from the current root
-   scripts after all changes and saved work are in place. Run any additional
-   checks required by the changed packages, including stable tests for changed
-   behavior. Inspect `git diff --check` and the final status for unresolved
-   conflicts or unrelated changes.
-7. Report the package revisions before and after the update, local changes
-   required by the new contract, check results, and recovery references. State
-   any blocked or unverified work. Completion requires all requested packages
-   to be processed, local work to be restored, and required checks to pass.
-
-The update command pulls framework packages. The agent applies required changes
-outside those packages. Keep project-specific framework patches local.
-
-## Propose a framework change upstream
-
-Promote is manual. From the project, split the changed framework path,
-push it to a branch on `southneuhof/carta`, and open a PR for maintainer
-review. Never split `apps/`, `plans/`, `docs/` project files, or `.env` files.
-
-```sh
-git subtree split --prefix=packages/loom -b promote/loom-<topic>
-git push carta promote/loom-<topic>
-gh pr create --repo southneuhof/carta --base main --head promote/loom-<topic>
-```
-
-The maintainer merges worthy changes into Carta `main`. Projects then pull
-newest Carta to receive improvements from every project.
-
-## Local framework patches
-
-A project-specific customization that must live in framework code stays as
-normal commits under `packages/<name>/`. Mark the commits (for example with a
-`local-patch:` prefix) so they are never split back upstream. Pulls from Carta
-merge against them; conflicting hunks are resolved in the project.
-
-## Skills
-
-Skills are versioned separately at `southneuhof/skills`, one folder per skill
-under `skills/`. Projects install what they need:
-
-```sh
-npx skills@latest add southneuhof/skills --skill <name>
-```
+Skills are versioned separately under `skills/<name>/` in `southneuhof/skills`.
+Install with `npx skills@latest add southneuhof/skills --skill <name>`.

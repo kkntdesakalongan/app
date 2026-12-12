@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { titleCase } from '@southneuhof/utilities/string'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import { Icon } from '@southneuhof/loom'
 import type { NavigationIcon, VisibleNavigationEntry } from '@/manifest'
 
 type NavItemRoute = { title: string; icon: NavigationIcon | 'user' | 'arrow-left'; routes?: VisibleNavigationEntry[] }
@@ -14,12 +14,8 @@ const hasNestedRoutes = (route: NavItemRoute) => {
 
 <template>
   <button
-    class="overlay flex w-full min-w-full flex-row items-center justify-between gap-4 rounded-full p-4"
-    :class="
-      props.active
-        ? 'bg-secondary-container p-4 text-on-secondary-container after:bg-on-secondary-container-hover focus-visible:after:bg-on-secondary-container-active active:after:bg-on-secondary-container-active'
-        : 'text-on-surface after:bg-on-surface-hover focus-visible:after:bg-on-surface-active active:after:bg-on-surface-active'
-    "
+    class="m3-state-layer flex w-full min-w-full flex-row items-center justify-between gap-4 rounded-full p-4"
+    :class="props.active ? 'bg-secondary-container p-4 text-on-secondary-container' : 'text-on-surface'"
   >
     <div class="flex flex-row items-center gap-4">
       <Icon size="2xl" :name="props.route.icon || 'menu'" />

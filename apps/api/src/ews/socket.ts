@@ -1,3 +1,4 @@
+import { apiBasePath } from '../base-path'
 import { Server } from 'node:http'
 import type { ServerType } from '@hono/node-server'
 import { WebSocketServer, WebSocket } from 'ws'
@@ -50,7 +51,7 @@ export function installEwsSocket(server: ServerType): void {
   if (!(server instanceof Server)) throw new Error('EWS requires an HTTP server')
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 16384 })
   server.on('upgrade', (request, socket, head) => {
-    if (new URL(request.url ?? '/', 'http://localhost').pathname !== '/api/public/ews/ws') return
+    if (new URL(request.url ?? '/', 'http://localhost').pathname !== `${apiBasePath}/public/ews/ws`) return
     sockets.handleUpgrade(request, socket, head, ws => sockets.emit('connection', ws, request))
   })
   sockets.on('connection', ws => {

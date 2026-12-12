@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { hashPassword } from 'better-auth/crypto'
 import { getDb, setPoolCloseHook } from '../db'
 import { getAuth } from '../routes/auth/auth'
-import { accounts, sessions } from '../routes/auth/auth.entity'
+import { accounts, sessions } from '../routes/auth/auth.table'
 import { permissions } from '../routes/(authenticated)/permissions/permissions.table'
 import {
   rolePermissions,

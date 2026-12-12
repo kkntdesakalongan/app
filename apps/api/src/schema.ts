@@ -8,7 +8,8 @@ export const optionalText = (max = 255) => z.preprocess(
 // Public intake uploads use a link-scoped temporary directory below the
 // canonical uploads prefix.  The file routes still require authentication;
 // public routes only accept keys issued for the current link.
-export const uploadKey = z.string().trim().regex(/^uploads\/[a-z0-9-]+(?:\.[a-z0-9]{1,16})?$/, 'File must use an uploaded file.')
+export const uploadKeyPattern = /^uploads\/[a-z0-9-]+(?:\.[a-z0-9]{1,16})?$/
+export const uploadKey = z.string().trim().regex(uploadKeyPattern, 'File must use an uploaded file.')
 
 export const storedAssetSchema = z.object({
   kind: z.literal('file'),

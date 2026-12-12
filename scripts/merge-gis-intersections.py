@@ -11,7 +11,7 @@ from pmtiles.tile import Compression, TileType, zxy_to_tileid
 from pmtiles.writer import Writer
 
 DATASET_CODES = tuple(f"intersection-{number}" for number in (4, 6, 7, 9, 11, 13))
-PALETTE = Path(__file__).resolve().parents[1] / "apps/api/gis-land-use-palette.json"
+PALETTE = Path(__file__).resolve().parents[1] / "packages/kalongan-gis/src/gis-land-use-palette.json"
 MIN_ZOOM = 12
 SOURCE_MIN_ZOOM = 14
 MAX_ZOOM = 19

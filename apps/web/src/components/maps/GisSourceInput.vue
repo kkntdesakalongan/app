@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { FileSource, PMTiles } from 'pmtiles'
-import FileInput from '@southneuhof/loom/components/inputs/FileInput.vue'
-import { evacuationSupportingDatasets, gisCodeSchema, isGisTileDataset, isProgeoDataset, vulnerabilityDatasets } from '@southneuhof/api/src/routes/(authenticated)/gis-data/schema.ts'
+import { FileInput } from '@southneuhof/loom'
+import { evacuationSupportingDatasets, isGisTileDataset, isProgeoDataset, vulnerabilityDatasets } from '@kalongan/gis'
 import { convertGisFile } from './gisConversion'
 import GisPreview from './GisPreview.vue'
 import { readGisTileArchive, type GisOverlay } from './gisRasterTiles'
-const props = defineProps<{ code: string; disabled?: boolean; label?: string; error?: string }>()
+defineOptions({ inheritAttrs: false })
+const props = defineProps<{ code: string }>()
 const evacuationCode = 'jalur-evakuasi'
 const tiled = computed(() => isGisTileDataset(props.code))
 const formats = computed(() => {
@@ -31,7 +32,7 @@ async function transform(file: File, context: { signal: AbortSignal }) {
     previews.set(file, { kind: 'tiles', data })
     return file
   }
-  const data = await convertGisFile(file, gisCodeSchema.parse(props.code), context.signal)
+  const data = await convertGisFile(file, props.code, context.signal)
   if (context.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError')
   const filename = file.name.toLowerCase().endsWith('.geojson') ? file.name : `${file.name}.geojson`
   const processed = new File([JSON.stringify(data)], filename, { type: 'application/geo+json' })
@@ -41,7 +42,7 @@ async function transform(file: File, context: { signal: AbortSignal }) {
 </script>
 <template>
   <div class="flex flex-col gap-3">
-    <FileInput v-model="model" mode="file" :disabled="disabled" :error="error" :accept="formats" :max-size="25" :transform="transform" />
+    <FileInput v-model="model" mode="file" v-bind="$attrs" :accept="formats" :max-size="25" :transform="transform" />
     <p v-if="tiled" class="text-sm text-on-surface-variant">Pilih arsip PMTiles yang telah disiapkan. Periksa pratinjau sebelum menyimpan.</p>
     <p v-else class="text-sm text-on-surface-variant">
       Konversi berlangsung di perangkat ini. Hanya hasil konversi yang disimpan.

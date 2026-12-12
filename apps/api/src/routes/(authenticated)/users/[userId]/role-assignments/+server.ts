@@ -1,17 +1,21 @@
-import { defineRoute } from '@southneuhof/sprindle'
+import { forScope, notFound } from '@southneuhof/sprindle'
 import { eq } from 'drizzle-orm'
 import { getDb } from '../../../../../db'
 import { requirePermission } from '../../../../../identity'
-import { listRoleAssignments } from './role-assignments'
+import { listRoleAssignments, roleAssignmentsResponse } from './role-assignments'
 import { users } from '../../users.table'
+import type { Scope } from './$types'
+
+const { defineRoute } = forScope<Scope>()
 
 export const GET = defineRoute({
-  authorize: requirePermission('list-role-assignments'),
+  ...requirePermission('list-role-assignments'),
+  response: roleAssignmentsResponse,
   action: async (args) => {
     const userId = args.params.userId
     const found = (await getDb().select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1))[0]
-    if (!found) return args.c.json({ error: 'not_found' }, 404)
+    if (!found) throw notFound()
     const data = await listRoleAssignments(userId)
-    return { data, total: data.length }
+    return { data }
   },
 })

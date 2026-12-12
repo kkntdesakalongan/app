@@ -1,6 +1,5 @@
 import type { AssetAdapter, AssetPreview, AssetValue } from '@southneuhof/loom'
-import { storedAssetSchema, type StoredAsset } from '@southneuhof/api/src/schema.ts'
-import { uploadFile } from './storage'
+import { storedAssetSchema, uploadFile } from './storage'
 
 function readAsset(value: unknown): AssetValue | null {
   const parsed = storedAssetSchema.safeParse(value)
@@ -17,7 +16,7 @@ export const assetAdapter: AssetAdapter = {
   preview,
   async upload(blob, { signal, onProgress }) {
     if (!(blob instanceof File)) throw new Error('Input upload requires a File.')
-    const asset: StoredAsset = await uploadFile(blob, { signal, onProgress })
+    const asset = await uploadFile(blob, { signal, onProgress })
     const value = readAsset(asset)
     if (!value) throw new Error('[loom] ASSET_ADAPTER_INVALID_RESULT')
     return value

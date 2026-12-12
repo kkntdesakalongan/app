@@ -10,14 +10,13 @@ The current web and resource architecture is documented in
 [`docs/architecture/web-application-architecture.md`](../../docs/architecture/web-application-architecture.md).
 The approved Loom resource contract is in
 [`docs/resource_system_overhaul/ARCHITECTURE.md`](../../docs/resource_system_overhaul/ARCHITECTURE.md).
-Resources use raw operation schemas, separate form/table/detail definitions,
-and one-object `defineResource` declarations. Read those contracts before
-changing a module or scaffold.
+Declare shared `fields` and operations in one `defineResource` object.
+Pass the object to the view with `:resource`.
 
 ## Tech Stack
 
 - Vue 3 (`script setup`, async components)
-- Vite 4
+- Vite
 - TypeScript
 - Vue Router (HTML5 history)
 - Pinia
@@ -63,29 +62,32 @@ Or run the web app directly from `apps/web` with the package scripts defined in 
 ## Available Scripts
 
 - `dev` - start Vite dev server
-- `build` - refresh the API route source, run the type check, and build for production
-- `build-only` - build the Vite bundle without type checking or API route source refresh
+- `build` - sync the API contract, run the type check, and build for production
+- `build-only` - sync the API contract and build the Vite bundle
 - `preview` - preview production build with the port from `apps/web/.env`
-- `test` - run unit tests with Vitest (`jsdom`)
+- `test` - sync the API contract and run unit tests with Vitest
 - `test:unit` - same as `test`
-- `test:browser` - run the registered surface parity tests in a browser
-- `type-check` - refresh API route source, generate file-route types, and run `vue-tsc`
+- `api:sync` - generate client types and runtime schemas from OpenAPI
+- `type-check` - sync the API contract, generate file-route types, and run `vue-tsc`
 - `lint` - run Oxlint, the ESLint fallback, and Oxfmt
-- `format` - format supported files with Oxfmt
 - `format:check` - check formatting with Oxfmt
 
-Normal type-check and build run
-`pnpm --filter @southneuhof/api routes:build` before web validation. The API
-route producer writes `apps/api/.sprindle/routes.ts`, which is the SDK contract
-and shares its inferred handler types with runtime generation. API development
-keeps this source current through its normal route watcher. The web type-check
-also compares route imports with the actual TypeScript 6 resolution from
-`tsconfig.vitest.json`. On disagreement it reports the importer, import text,
-API target, web target, and config.
+## API contract
+
+Set `source` in `carta.api.json` to an OpenAPI 3.1 JSON document. Use a path
+relative to `apps/web` or an HTTP(S) URL. Set `CARTA_OPENAPI_SOURCE` to override
+it for a command. The default source is `../api/.carta/openapi.json`. The sync
+command builds the default contract if the API package is present and the file
+is missing. Vite reads the contract at startup and watches local sources in
+development. Remote sources refresh when a command starts. See the
+[Carta HTTP wire protocol](../../docs/architecture/carta-wire-protocol.md) to
+pair this app with a different backend.
+
 ## Environment Variables
 
 - `GOOGLE_MAP_API_KEY`: used by map components
-- `VITE_API_URL`: API base URL for app services
+- `VITE_API_URL`: API base URL for browser requests
+- `VITE_APP_BYPASS_ALL_PERMISSIONS`: set to `true` to bypass permission checks
 
 Vite is configured with:
 
@@ -96,8 +98,8 @@ envPrefix: ['VITE_', 'GOOGLE_MAP_API_KEY']
 ## Runtime Configuration Notes
 
 - API base URL comes from `VITE_API_URL`
+- Permission bypass comes from `VITE_APP_BYPASS_ALL_PERMISSIONS`
 - Company code is set in `src/company.ts`
-- Izin aplikasi selalu mengikuti respons server; tidak ada bypass izin di klien
 
 ## Module checks
 

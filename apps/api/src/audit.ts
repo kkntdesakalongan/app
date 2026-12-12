@@ -1,15 +1,13 @@
 import { getTableColumns } from 'drizzle-orm'
-import type { DataWriteHook } from '@southneuhof/sprindle/hono'
+import type { DataWriteHook } from '@southneuhof/sprindle'
+import type { PgTable } from 'drizzle-orm/pg-core'
 import type { OrgIdentity } from './identity'
 import { requireOrgIdentity } from './identity'
 
-/**
- * Server-owned audit stamps for canonical create and update routes.
- */
 export function auditStamp(): DataWriteHook {
-  return async ({ c, context, identity, operation }) => {
+  return async ({ c, entity, identity, operation }) => {
     const orgIdentity = await requireOrgIdentity({ c, identity })
-    const columns = context.entity.table ? (getTableColumns(context.entity.table as never) as Record<string, unknown>) : {}
+    const columns = getTableColumns(entity.table as PgTable)
     return auditValues(orgIdentity, operation, columns)
   }
 }

@@ -7,73 +7,25 @@ description: Gate new or changed tests and audit existing tests for independent 
 
 ## Authoring gate
 
-For application tests, apply [module exclusions](../verify-carta-module/SKILL.md#exclude-module-tests)
-first. The gate below also applies to framework tests.
+Apply [module exclusions](../verify-carta-module/SKILL.md#exclude-module-tests) first for application tests. Every new or changed test must identify:
 
-Before writing or changing a test, establish:
+1. An observable rule or independent contract.
+2. A plausible broken implementation that the assertion catches.
+3. An existing proof gap and the cheapest reliable boundary.
+4. A production entry point with no test-only hooks or wrappers.
 
-1. The observable rule or independent contract it protects.
-2. A plausible incorrect implementation that its assertion would detect.
-3. The gap in framework guarantees, types, and existing coverage, and why this
-   boundary is the cheapest reliable proof.
-4. A production entry point that needs no test-only export, flag, setter,
-   wrapper, or endpoint.
-
-A missing answer means do not add the test. Extend existing cases where useful.
-Each contract has one primary test owner; another layer needs a distinct risk.
-No test count, coverage target, or test file is required per module.
-
-## Independent proof
-
-- Derive expected results from the approved rule or external contract, not the
-  function under test, its output, or a copy of its algorithm.
-- Fixtures establish preconditions. The production action produces the claimed
-  outcome. Check persisted effects through a fresh read of the real store.
-- Run the real owner. Mock only an external system at an existing production
-  boundary; the mock must not implement the rule being asserted.
-- Make fixtures distinguish correct from incorrect behavior: multiple sessions
-  for all-session revocation, matching and non-matching rows for filtering.
-- For rejection, satisfy other prerequisites, assert the intended error, and
-  check unchanged state. Use a valid control when an unrelated failure could
-  explain the rejection.
-- A bug regression must fail before the fix for the intended reason and pass
-  after it. For consequential or doubtful new proof, disable one relevant
-  behavior temporarily and require the assertion to fail. Restore the exact
-  artifact and rerun. A whole-suite mutation campaign is not required.
-
-## Reject low-value tests
-
-Reject self-comparisons, copied field/export inventories, expected values
-computed by the tested helper, assertion-free probes, implementation call
-shapes, mocks supplying the asserted result, fixture-supplied final outcomes,
-and duplicate framework or owner coverage. A behavior-preserving internal
-refactor should not require changing a behavior test.
-
-Retain source or byte inspection only for an independent contract that survives
-identifier-only refactoring, such as an external protocol key or published
-path. Keep call ordering only when the order is observable behavior. Slow or
-static alone does not make an existing test disposable.
+Rules for valid proof:
+- Keep one primary test owner per contract; add another layer only for a distinct risk.
+- Derive expected values independently. Run the real action against distinguishing fixtures and verify stored effects with a fresh read.
+- Mock only external systems at existing boundaries.
+- For rejection tests, satisfy all other prerequisites and verify state stayed unchanged. Add a valid control case if an unrelated error could explain rejection.
+- Reject tautologies, copied inventories, assertion-free probes, mock or fixture echo assertions, implementation call-shape checks, duplicate coverage, and `as any` or `as never` casts used solely to test input TypeScript already rejects.
+- Keep source or byte assertions only for independent external contracts. A new regression test must fail for the target reason before the fix and pass after it.
 
 ## Audit existing tests
 
-Read the complete test, production owner, callers, overlapping coverage,
-relevant history, and CI selection before deletion. Record the contract, actual
-failure detected, remaining proof or reason none is needed, and removal risk in
-existing work notes. Preserve uncertain cases. A baseline failure may be a
-product defect; it is not a deletion reason.
-
-Consolidate distinct assertions at the owning boundary. Remove test-only
-production code only after checking all callers. Keep unrelated cleanup out of
-scope. For an explicitly requested whole-subsystem audit, use
-[the campaign procedure](CAMPAIGN.md).
-
-## Validation and handoff
-
-Keep shared database runs serial and source stable while tests execute. Use
-package scripts and scoped AGENTS.md instructions; no alternate Vitest launcher
-is needed. Run affected retained tests and required checks. For removed source
-checks, exercise the real command or boundary they claimed to protect.
-
-Review the final test diff against this gate, then run `git diff --check`.
-Report actual checks, removed or consolidated contracts, remaining proof, and
-failures. Commit, push, or open a PR only within the user's authorized scope.
+1. **Inventory and baseline.** Read each test, its production owner, callers, overlap, history, and CI selection. For broad audits, pin the revision and record baseline results.
+2. **Classify by owner.** Group tests by production owner and mark each as retain, repair, consolidate, or delete. Confirm remaining proof before deleting any test, preserve uncertain cases, and report unrelated defects.
+3. **Execute in coherent batches.** Move distinct assertions before deleting duplicate tests or unused test-only helpers (check callers first). Run retained tests after each batch.
+4. **Verify doubtful proof.** For consequential or questionable tests, inject one relevant temporary fault, confirm failure, restore exact source, and rerun. Keep source stable and shared database runs serial.
+5. **Close out.** Run required final checks and `git diff --check`. Report baseline failures, retained proof, removals, check results, and gaps.

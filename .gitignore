@@ -20,6 +20,7 @@ dist-ssr
 coverage
 .vscode-test/
 .sprindle*/
+.carta/
 *.tsbuildinfo
 *.local
 .env
@@ -28,6 +29,8 @@ coverage
 .expo/
 /cypress/videos/
 /cypress/screenshots/
+/apps/web/src/api/schema.d.ts
+/apps/web/src/api/meta.ts
 /apps/web/playwright-report/
 /apps/web/test-results/
 /apps/web/e2e/.auth/

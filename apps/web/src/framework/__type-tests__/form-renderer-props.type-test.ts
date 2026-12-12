@@ -1,5 +1,5 @@
 import { defineForm } from '@southneuhof/loom'
-import type { FormRendererProps } from '@southneuhof/loom/renderers/formContracts'
+import type { FormRendererProps } from '@southneuhof/loom/renderers'
 import { z } from 'zod/v4'
 
 const nameProps = {

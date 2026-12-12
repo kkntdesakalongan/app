@@ -1,33 +1,44 @@
-import { defineResource, defineTable } from '@southneuhof/loom'
+import { defineResource } from '@southneuhof/loom'
 import { appDisplayPresets } from '@/configs/display-presets'
 import { appLabels } from '@/configs/labels'
-import { roleAssignmentsActions } from './role-assignments.actions'
-import { roleAssignmentRecordSchema, roleAssignmentsQuerySchema } from './role-assignments.schema'
+import { api } from '@/framework/api'
+import { listRoleAssignments } from '@/framework/routeAccess'
+import { z } from 'zod/v4'
 
-const assignmentLabels = { ...appLabels, roleCode: 'Code', name: 'Name', description: 'Description' }
+const path = '/users/{userId}/role-assignments'
+const changePath = '/users/{userId}/role-assignments/{roleId}'
+const roleAssignmentRecordSchema = api.recordSchema(path)
+const querySchema = z.object({ search: z.string().optional() })
+const loadList = api.collection(path)
+const assign = api.mutate('PUT', changePath)
+const unassign = api.mutate('DELETE', changePath)
 
-const roleAssignmentsTable = defineTable({
-  schema: roleAssignmentRecordSchema,
-  labels: assignmentLabels,
-  columns: {
-    roleCode: {},
-    name: {},
-    description: { class: 'line-clamp-3 overflow-ellipsis' },
-    active: appDisplayPresets.active,
-  },
-})
+export type RoleAssignment = z.output<typeof roleAssignmentRecordSchema>
 
 export const roleAssignments = defineResource({
   key: 'role-assignments',
-  identity: (record: { id: string }) => record.id,
+  identity: (record: RoleAssignment) => record.id,
+  fields: {
+    roleCode: { label: 'Code' },
+    name: { label: appLabels.name },
+    description: { label: 'Description' },
+    active: { label: appLabels.active, display: appDisplayPresets.active },
+  },
   list: {
-    permission: 'view-role-assignments',
-    table: { ...roleAssignmentsTable, querySchema: roleAssignmentsQuerySchema, pagination: false, load: roleAssignmentsActions.list },
+    permission: listRoleAssignments,
+    columns: { roleCode: {}, name: {}, description: { class: 'line-clamp-3 text-ellipsis' }, active: {} },
+    querySchema,
+    pagination: false,
+    async load({ query, signal, searchParameters }) {
+      const { data } = await loadList({ query: {}, signal, searchParameters })
+      const search = query.search?.trim().toLowerCase()
+      return { data: search ? data.filter((row) => [row.roleCode, row.name, row.description].some((value) => value?.toLowerCase().includes(search))) : data }
+    },
   },
   actions: {
     set: {
-      run: roleAssignmentsActions.set,
-      permission: ['create-role-assignments', 'delete-role-assignments'],
+      run: (userId: string, roleId: string, assigned: boolean) => (assigned ? assign : unassign)({ params: { path: { userId, roleId } } }),
+      permission: (_userId: string, _roleId: string, assigned: boolean) => api.permission(assigned ? 'PUT' : 'DELETE', changePath),
     },
   },
 })

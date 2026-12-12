@@ -1,29 +1,49 @@
-import { defineDetail, defineForm, defineResource, defineTable } from '@southneuhof/loom'
+import { defineResource } from '@southneuhof/loom'
+import { z } from 'zod/v4'
 import { appDisplayPresets } from '@/configs/display-presets'
-import { actions } from './report-categories.actions'
-import { createSchema, recordSchema } from './report-categories.schema'
+import { appInputPresets } from '@/configs/input-presets'
+import { api, collectionQueryFields } from '@/framework/api'
+import { reportCategoryRoutes } from '@/framework/routeAccess'
 
-const labels = { name: 'Nama', createdAt: 'Dibuat pada', updatedAt: 'Diubah pada' }
-const form = defineForm({ schema: createSchema, labels, fields: { name: { renderer: 'text' } } })
+const recordSchema = api.recordSchema('/report-categories/detail/{id}')
+const loadDetail = api.record('/report-categories/detail/{id}')
+
 export const resource = defineResource({
   key: 'report-categories',
-  identity: (record: { id: string }) => record.id,
-  actions: { list: actions.list },
-  list: {
-    permission: 'view-report-categories',
-    route: { name: 'master-report-categories' },
-    table: { ...defineTable({ schema: recordSchema, labels, columns: { name: { sortable: true }, createdAt: appDisplayPresets.createdAt } }), load: actions.list },
+  identity: (record: z.output<typeof recordSchema>) => record.id,
+  fields: {
+    name: { label: 'Nama', input: appInputPresets.name },
+    createdAt: { label: 'Dibuat pada', display: appDisplayPresets.createdAt },
+    updatedAt: { label: 'Diubah pada', display: appDisplayPresets.updatedAt },
   },
-  create: { permission: 'create-report-categories', route: { name: 'master-report-categories-create' }, form: { ...form, submit: actions.create } },
+  list: {
+    ...reportCategoryRoutes.list,
+    querySchema: z.object({ ...collectionQueryFields, sort: z.enum(['name', 'createdAt']).optional() }),
+    load: api.collection('/report-categories/list'),
+    columns: { name: { sortable: true }, createdAt: {} },
+  },
+  create: {
+    ...reportCategoryRoutes.create,
+    schema: api.bodySchema('POST', '/report-categories/create'),
+    fields: ['name'],
+    submit: (body) => api.call('POST', '/report-categories/create', { body }),
+  },
   detail: {
-    permission: 'view-report-categories',
-    route: { name: 'master-report-categories-detail', params: (id) => ({ id: String(id) }) },
-    detail: () => ({ ...defineDetail({ schema: recordSchema, labels, fields: { name: {}, createdAt: appDisplayPresets.createdAt, updatedAt: appDisplayPresets.updatedAt } }), load: actions.detail }),
+    ...reportCategoryRoutes.detail,
+    load: loadDetail,
+    fields: ['name', 'createdAt', 'updatedAt'],
   },
   update: {
-    permission: 'update-report-categories',
-    route: { name: 'master-report-categories-edit', params: (id) => ({ id: String(id) }) },
-    form: ({ id }) => ({ ...form, load: actions.detail, submit: (value: (typeof createSchema)['_output']) => actions.update(id, value) }),
+    ...reportCategoryRoutes.update,
+    schema: api.bodySchema('PATCH', '/report-categories/update/{id}'),
+    fields: ['name'],
+    load: loadDetail,
+    toDraft: ({ name }) => ({ name }),
+    submit: (body, { id }) => api.call('PATCH', '/report-categories/update/{id}', { params: { path: { id } }, body }),
+    invalidates: ['disaster-reports'],
   },
-  delete: { permission: 'delete-report-categories', run: (record) => actions.delete(record.id) },
+  delete: {
+    permission: api.permission('DELETE', '/report-categories/delete/{id}'),
+    run: ({ id }) => api.call('DELETE', '/report-categories/delete/{id}', { params: { path: { id } } }),
+  },
 })

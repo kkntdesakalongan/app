@@ -5,22 +5,8 @@ description: Define Carta application terms in CONTEXT.md or record a consequent
 
 # Domain modeling
 
-Use this skill when terms or domain boundaries need to change. Reading an
-existing glossary does not require a separate modeling task.
+1. **Ground the term or decision.** Read [CONTEXT.md](../../../CONTEXT.md) (and `CONTEXT-MAP.md` if present). Compare user examples, current behavior, requested rules, and owning code. Resolve meaning with concrete cases; ask the user only when a product rule changes.
+2. **Update the glossary.** Add confirmed domain terms to `CONTEXT.md` as a term and concise definition, noting ambiguous synonyms to avoid. Group by domain only when clarity improves. Use a single root glossary for one bounded context; for multiple contexts, link each glossary and document shared terms or events in `CONTEXT-MAP.md`. Done when every changed term has one clear definition.
+3. **Write an ADR when warranted.** Record agreed trade-offs that are costly to reverse or surprising without context under `docs/adr/NNNN-slug.md` (creating `docs/adr/` if needed). Include title, context, decision, and reason; add status, alternatives, or consequences only when they aid future decisions. Done when the decision has an identifiable authority.
 
-1. Read the existing `CONTEXT.md`, or follow `CONTEXT-MAP.md` when present.
-   Compare the disputed term with the user example and the owning code.
-2. Resolve meanings with concrete cases. Separate current behavior from the
-   requested behavior. Ask only when the difference changes the product rule.
-3. Record confirmed terms with [CONTEXT-FORMAT.md](CONTEXT-FORMAT.md). Create a
-   glossary only when there is a term to retain. Keep implementation details
-   and ordinary feature decisions in their source or module design.
-4. Use [ADR-FORMAT.md](ADR-FORMAT.md) for an agreed decision that is costly to
-   reverse, surprising without context, and the result of a real trade-off.
-   Record the reason and relevant alternatives; ordinary local choices need
-   no ADR.
-
-The module design owns business behavior and approval. Glossaries and ADRs
-clarify its language and boundaries; they do not create another approval gate.
-Complete when each changed term has one meaning and each recorded decision has
-an identifiable authority. Report unresolved conflicts with the affected rule.
+Keep module business rules and approval inside `plans/<module>/design.md`, and keep ordinary implementation choices with their owning code. Report any unresolved domain conflicts.

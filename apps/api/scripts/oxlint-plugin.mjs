@@ -1,5 +1,6 @@
 const routeFactoryNames = new Set(['defineRoute', 'list', 'detail', 'create', 'update', 'deleteRoute'])
 const permissionGuardNames = new Set(['requirePermission'])
+const isSprindle = (source) => source === '@southneuhof/sprindle'
 
 function normalizedFilename(filename) {
   return String(filename).replaceAll('\\', '/')
@@ -10,9 +11,18 @@ function isRouteFile(filename) {
   return path.startsWith('src/routes/') || path.includes('/src/routes/')
 }
 
+const publicRoutes = [
+  'disaster-reports/create',
+  'gis-data',
+  'gis-data/[code]',
+  'gis-data/[code]/tiles',
+  'map-pins',
+  'report-categories',
+]
+
 function isPublicRouteFile(filename) {
   const path = normalizedFilename(filename)
-  return path.endsWith('/routes/health/+server.ts') || /\/routes\/auth\/.+\/\+server\.ts$/.test(path)
+  return publicRoutes.some((route) => path.endsWith(`/routes/public/${route}/+server.ts`)) || /\/routes\/(?:health|openapi\.json|api\/auth\/.+)\/\+server\.ts$/.test(path)
 }
 
 function propertyName(node) {
@@ -37,6 +47,15 @@ function collectImportedNames(node, sourceMatches, importedNames, target) {
     if (specifier.type !== 'ImportSpecifier') continue
     const imported = importedName(specifier.imported)
     if (imported && importedNames.has(imported)) target.add(specifier.local.name)
+  }
+}
+
+function collectScopedNames(node, scopeNames, factoryNames, target) {
+  if (node.id.type !== 'ObjectPattern' || !isCallTo(node.init, scopeNames)) return
+  for (const property of node.id.properties) {
+    if (property.type === 'Property' && factoryNames.has(propertyName(property)) && property.value.type === 'Identifier') {
+      target.add(property.value.name)
+    }
   }
 }
 
@@ -86,27 +105,40 @@ export const routeAuthorization = {
   },
   create(context) {
     const routeNames = new Set()
+    const customNames = new Set()
+    const scopeNames = new Set()
     const authenticatedNames = new Set()
     const permissionNames = new Set()
 
     return {
       ImportDeclaration(node) {
-        collectImportedNames(node, (source) => source === '@southneuhof/sprindle/routes', routeFactoryNames, routeNames)
-        collectImportedNames(node, (source) => source === '@southneuhof/sprindle/routes', new Set(['authenticated']), authenticatedNames)
+        collectImportedNames(node, isSprindle, routeFactoryNames, routeNames)
+        collectImportedNames(node, isSprindle, new Set(['defineRoute']), customNames)
+        collectImportedNames(node, isSprindle, new Set(['forScope']), scopeNames)
+        collectImportedNames(node, isSprindle, new Set(['authenticated']), authenticatedNames)
         collectImportedNames(node, (source) => source.endsWith('/identity'), permissionGuardNames, permissionNames)
       },
+      VariableDeclarator(node) {
+        collectScopedNames(node, scopeNames, routeFactoryNames, routeNames)
+        collectScopedNames(node, scopeNames, new Set(['defineRoute']), customNames)
+      },
       CallExpression(node) {
-        if (isPublicRouteFile(context.getFilename()) || !isCallTo(node, routeNames)) return
+        const path = normalizedFilename(context.getFilename())
+        if (path.endsWith('.spec.ts') || isPublicRouteFile(path) || !isCallTo(node, routeNames)) return
         const options = firstObjectArgument(node)
         const authorize = findProperty(options, 'authorize')
+        const permission = options?.properties.some((property) =>
+          property.type === 'SpreadElement' && isCallTo(property.argument, permissionNames),
+        )
         if (!authorize) {
+          if (permission) return
+          if (isCallTo(node, customNames) && path.includes('/routes/(authenticated)/')) return
           context.report({ node, messageId: 'missingAuthorize' })
           return
         }
         if (authorize.value.type !== 'ArrayExpression') return
         const authenticatedCall = authorize.value.elements.find((element) => isCallTo(element, authenticatedNames))
-        const hasPermissionGuard = authorize.value.elements.some((element) => isCallTo(element, permissionNames))
-        if (authenticatedCall && hasPermissionGuard) context.report({ node: authenticatedCall, messageId: 'redundantAuthenticated' })
+        if (authenticatedCall && permission) context.report({ node: authenticatedCall, messageId: 'redundantAuthenticated' })
       },
     }
   },
@@ -117,17 +149,22 @@ export const routePrimitives = {
     type: 'problem',
     schema: [],
     messages: {
-      requestJson: 'Use readJsonBody(c) instead of c.req.json().',
-      imperativeDefaultSort: 'Use list({ query: { defaultSort } }) instead of query.sort ??=.',
+      requestJson: 'Declare the JSON schema in the route input.',
+      imperativeDefaultSort: 'Declare the default sort in the scope read options.',
       listResponseJson: 'Use list({ enrich }) instead of parsing args.response.json() in a list after hook.',
     },
   },
   create(context) {
     const listNames = new Set()
+    const scopeNames = new Set()
 
     return {
       ImportDeclaration(node) {
-        collectImportedNames(node, (source) => source === '@southneuhof/sprindle/routes', new Set(['list']), listNames)
+        collectImportedNames(node, isSprindle, new Set(['list']), listNames)
+        collectImportedNames(node, isSprindle, new Set(['forScope']), scopeNames)
+      },
+      VariableDeclarator(node) {
+        collectScopedNames(node, scopeNames, new Set(['list']), listNames)
       },
       CallExpression(node) {
         if (!isRouteFile(context.getFilename())) return

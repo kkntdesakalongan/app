@@ -12,7 +12,6 @@
   },
   "ignorePatterns": [
     "node_modules/**",
-    "src/assets/lib/tinymce/**",
     "dist/**",
     "build/**",
     "coverage/**",

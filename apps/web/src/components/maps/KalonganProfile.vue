@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { breakpointsTailwind, useBreakpoints, useElementSize } from '@vueuse/core'
-import Button from '@southneuhof/loom/components/base/Button.vue'
-import Icon from '@southneuhof/loom/components/base/Icon.vue'
+import { Button, IconButton } from '@southneuhof/loom-m3-vue'
+import { Icon } from '@southneuhof/loom'
 import type { Feature } from 'geojson'
 
 type Facility = { code: 'posyandu' | 'puskesmas'; name: string; feature: Feature }
@@ -137,31 +137,30 @@ watch(expanded, () => {
     @touchcancel="finishDrag"
     @keydown.esc.prevent="emit('close')"
   >
-    <Button
+    <IconButton
       type="button"
-      kind="icon"
       variant="standard"
       class="profile-grip h-6 w-full shrink-0 lg:hidden"
       :ariaLabel="expanded ? 'Ringkas profil' : 'Perluas profil'"
       v-bind="{ 'aria-expanded': expanded, 'aria-controls': 'kalongan-profile-content' }"
       @click="expanded = !expanded"
     >
-      <template #icon><span class="profile-grip-mark" /></template>
-    </Button>
+      <span class="profile-grip-mark" />
+    </IconButton>
     <Transition name="profile-page" mode="out-in" @before-leave="leaveProfile" @enter="enterProfile" @after-enter="finishProfileSwitch">
       <div :key="selected ?? ''" class="profile-page flex min-h-0 flex-1 flex-col">
         <div ref="summary" class="shrink-0">
           <header class="flex items-center gap-1 px-4 pt-3">
-            <Button v-if="selected" type="button" kind="icon" variant="standard" ariaLabel="Kembali ke Kalongan" class="-ml-2 shrink-0" @click="goBack">
-              <template #icon><Icon name="arrow-left" /></template>
-            </Button>
+            <IconButton v-if="selected" type="button" variant="standard" ariaLabel="Kembali ke Kalongan" class="-ml-2 shrink-0" @click="goBack">
+              <Icon name="arrow-left" />
+            </IconButton>
             <h2 id="kalongan-profile-title" ref="title" tabindex="-1" class="relative min-w-0 text-xl font-semibold leading-tight tracking-tight" aria-live="polite">
               <span class="block">{{ selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Tentang Kalongan' }}</span>
             </h2>
             <div class="ml-auto flex shrink-0 items-center gap-1">
-              <Button type="button" kind="icon" variant="standard" ariaLabel="Tutup profil" class="hidden lg:inline-flex" @click="emit('close')">
-                <template #icon><Icon name="close" /></template>
-              </Button>
+              <IconButton type="button" variant="standard" ariaLabel="Tutup profil" class="hidden lg:inline-flex" @click="emit('close')">
+                <Icon name="close" />
+              </IconButton>
             </div>
           </header>
           <div class="relative" aria-live="polite">
@@ -215,7 +214,7 @@ watch(expanded, () => {
                 <ul v-if="facilities.length" class="mt-1">
                   <li v-for="facility in facilities" :key="facility.name">
                     <Button variant="text" type="button" class="h-auto min-h-10 w-full justify-start rounded-lg px-2 py-2 text-left text-sm" @click="emit('facility', facility)">
-                      <template #icon
+                      <template #leading
                         ><span aria-hidden="true"><Icon name="map-pin" /></span
                       ></template>
                       {{ facility.name }}
@@ -234,6 +233,7 @@ watch(expanded, () => {
 </template>
 
 <style scoped>
+@reference "../../assets/main.css";
 .kalongan-profile {
   position: absolute;
   z-index: 498;
@@ -325,7 +325,7 @@ watch(expanded, () => {
     left: var(--map-controls-left);
     right: auto;
     width: 21rem;
-    max-height: calc(100dvh - 10rem);
+    max-height: calc(100% - 14rem);
     border-radius: 1rem;
   }
 }

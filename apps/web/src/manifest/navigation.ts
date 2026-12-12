@@ -1,6 +1,6 @@
+import * as api from '../framework/api/permissions'
 import { defineNavigation, type NavigationDirect, type NavigationEntry, type NavigationIcon, type NavigationModule } from './contract'
 
-// Label navigasi admin memakai Bahasa Indonesia agar selaras dengan sisi publik.
 export const navigation = defineNavigation([
   { kind: 'standalone', name: 'dashboard', title: 'Dasbor', icon: 'home', description: 'Dasbor', routes: [{ to: { name: 'dashboard' }, permission: null, title: 'Dasbor', icon: 'home' }] },
   {
@@ -9,7 +9,7 @@ export const navigation = defineNavigation([
     title: 'Pin Peta',
     description: 'Pin Peta',
     icon: 'map-pin',
-    routes: [{ to: { name: 'map-pins' }, permission: 'view-map-pins', title: 'Pin Peta', icon: 'map-pin' }],
+    routes: [{ to: { name: 'map-pins' }, permission: api.permission('GET', '/map-pins/list'), title: 'Pin Peta', icon: 'map-pin' }],
   },
   {
     kind: 'standalone',
@@ -17,7 +17,7 @@ export const navigation = defineNavigation([
     title: 'Laporan Bencana',
     description: 'Laporan Bencana',
     icon: 'alarm-warning',
-    routes: [{ to: { name: 'disaster-reports' }, permission: 'view-disaster-reports', title: 'Laporan Bencana', icon: 'alarm-warning' }],
+    routes: [{ to: { name: 'disaster-reports' }, permission: api.permission('GET', '/disaster-reports/list'), title: 'Laporan Bencana', icon: 'alarm-warning' }],
   },
   {
     kind: 'module',
@@ -25,7 +25,7 @@ export const navigation = defineNavigation([
     title: 'Master',
     description: 'Master',
     icon: 'folder',
-    routes: [{ to: { name: 'master-report-categories' }, permission: 'view-report-categories', title: 'Kategori Laporan', icon: 'folder' }],
+    routes: [{ to: { name: 'master-report-categories' }, permission: api.permission('GET', '/report-categories/list'), title: 'Kategori Laporan', icon: 'folder' }],
   },
   {
     kind: 'module',
@@ -34,10 +34,10 @@ export const navigation = defineNavigation([
     icon: 'settings',
     description: 'Pengaturan',
     routes: [
-      { to: { name: 'settings-users' }, permission: 'view-users', title: 'Pengguna', icon: 'folder' },
-      { to: { name: 'settings-roles' }, permission: 'view-roles', title: 'Peran', icon: 'folder' },
-      { to: { name: 'settings-gis-data' }, permission: 'view-gis-data', title: 'Data GIS', icon: 'folder' },
-      { to: { name: 'settings-permissions' }, permission: 'view-permissions', title: 'Izin', icon: 'folder' },
+      { to: { name: 'settings-users' }, permission: api.permission('GET', '/users/list'), title: 'Pengguna', icon: 'folder' },
+      { to: { name: 'settings-roles' }, permission: api.permission('GET', '/roles/list'), title: 'Peran', icon: 'folder' },
+      { to: { name: 'settings-gis-data' }, permission: api.permission('GET', '/gis-data/list'), title: 'Data GIS', icon: 'folder' },
+      { to: { name: 'settings-permissions' }, permission: api.permission('GET', '/permissions/list'), title: 'Izin', icon: 'folder' },
     ],
   },
 ] as const satisfies readonly NavigationModule[])

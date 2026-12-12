@@ -1,47 +1,50 @@
-import { readJsonBody } from "../../../../../request-body";
 import { randomUUID } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { defineRoute, notFound, validationError } from "@southneuhof/sprindle";
+import { defineRoute, errorEnvelopeSchema, HttpError, notFound, validationError } from "@southneuhof/sprindle";
 import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod/v4";
 import { getDb } from "../../../../../db";
 import { requireOrgIdentity, requirePermission } from "../../../../../identity";
 import { putObject, deleteObject } from "../../../../../storage/s3";
 import { prepareTileArchive } from "../../../../../gis/tiles";
 import { gisRecord } from "../../../../../gis/records";
 import { gisData } from "../../gis-data.table";
-import { gisCodeSchema, gisCompressedUpdateSchema, gisDatasetUpdateSchema, gisMaxUploadBytes, gisTileUpdateSchema, gisUploadSchema, isGisTileDataset, type GisDatasetCode } from "../../schema";
+import { gisCodeSchema, gisDatasetProperties, gisFeatureCollectionSchema, gisMaxUploadBytes, gisUploadSchema, isGisTileDataset, type GisDatasetCode } from "@kalongan/gis";
+import { gisDataSelectSchema } from "../../schema";
 
-function readCompressedGis(body: Record<string, unknown>) {
-  const { filename, gzipBase64 } = gisCompressedUpdateSchema.parse(body);
+function readCompressedGis(gzipBase64: string) {
+  let data: unknown;
   try {
     const decoded = gunzipSync(Buffer.from(atob(gzipBase64), "latin1"), { maxOutputLength: gisMaxUploadBytes });
-    const data: unknown = JSON.parse(decoded.toString("utf8"));
-    return { filename, data };
+    data = JSON.parse(decoded.toString("utf8"));
   } catch {
     throw validationError("Berkas GIS terkompresi tidak valid atau melebihi 25 MiB.");
   }
+  return gisFeatureCollectionSchema.parse(data);
 }
-async function prepareGeoJson(code: GisDatasetCode, body: Record<string, unknown>) {
-  const input = gisDatasetUpdateSchema(code).parse("gzipBase64" in body ? readCompressedGis(body) : body);
+
+async function prepareGeoJson(code: GisDatasetCode, body: Exclude<z.output<typeof gisUploadSchema>, { tileKey: string }>) {
+  const input = gisDatasetProperties(code).parse("gzipBase64" in body ? { filename: body.filename, data: readCompressedGis(body.gzipBase64) } : body);
   const key = `gis/${code}/${randomUUID()}.geojson`;
   await putObject(key, new TextEncoder().encode(JSON.stringify(input.data)), "application/geo+json");
   return { key, filename: input.filename, featureCount: input.data.features.length };
 }
 
 export const PATCH = defineRoute({
-  openapi: { requestBody: gisUploadSchema },
-  authorize: requirePermission("update-gis-data"),
+  ...requirePermission("update-gis-data"),
+  input: gisUploadSchema,
+  response: z.object({ data: gisDataSelectSchema.extend({ cleanupWarning: z.string().optional() }) }),
+  errors: { 409: errorEnvelopeSchema, 413: errorEnvelopeSchema },
   action: async (args) => {
-    const { c } = args;
-    const code = gisCodeSchema.parse(c.req.param("id"));
-    const body = await readJsonBody(c);
+    const { input: body } = args;
+    const code = gisCodeSchema.parse(args.params.id);
     const [current] = await getDb().select().from(gisData).where(eq(gisData.code, code));
     if (!current) throw notFound();
     let asset: { key: string; filename: string; featureCount: number; stagingKey?: string };
     if (isGisTileDataset(code)) {
-      const input = gisTileUpdateSchema.parse(body);
+      if (!("tileKey" in body)) throw validationError("Dataset ini memerlukan arsip PMTiles.");
       const { userId } = await requireOrgIdentity(args);
-      asset = { ...await prepareTileArchive(code, userId, input.tileKey), filename: input.filename };
+      asset = { ...await prepareTileArchive(code, userId, body.tileKey), filename: body.filename };
     } else {
       if ("tileKey" in body) throw validationError("Dataset ini memerlukan GeoJSON.");
       asset = await prepareGeoJson(code, body);
@@ -66,7 +69,7 @@ export const PATCH = defineRoute({
           ),
         )
         .returning();
-      if (!saved) throw validationError("The GIS dataset changed. Refresh before uploading again.");
+      if (!saved) throw new HttpError(409, "conflict", { message: "The GIS dataset changed. Refresh before uploading again." });
     } catch (error) {
       const [active] = await getDb().select().from(gisData).where(eq(gisData.code, code));
       if (active?.assetKey === key) saved = active;
@@ -86,6 +89,6 @@ export const PATCH = defineRoute({
         cleanupWarning = "Data tersimpan. Berkas versi sebelumnya belum dapat dibersihkan.";
       }
     }
-    return c.json({ ...gisRecord(saved), ...(cleanupWarning ? { cleanupWarning } : {}) });
+    return { data: { ...gisRecord(saved), cleanupWarning } };
   },
 });
