@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { breakpointsTailwind, useBreakpoints, useElementSize } from '@vueuse/core'
 import { Button, IconButton } from '@southneuhof/loom-m3-vue'
 import { Icon } from '@southneuhof/loom'
 import type { Feature } from 'geojson'
+import { commodityPhotos } from '@/assets/commodities/photos'
+import { formatAttribute } from './progeoPopups'
 
 type Facility = { code: 'posyandu' | 'puskesmas'; name: string; feature: Feature }
 
@@ -13,6 +15,8 @@ const props = defineProps<{
   population?: number
   households?: number
   fruits: string[]
+  fields: [string, unknown][]
+  showPhotos: boolean
   facilities: Facility[]
   loading: boolean
   failed: boolean
@@ -25,6 +29,7 @@ const emit = defineEmits<{
   retry: []
 }>()
 const expanded = ref(false)
+defineExpose({ collapse: () => (expanded.value = false) })
 const sheet = ref<HTMLElement>()
 const summary = ref<HTMLElement>()
 const { height: summaryHeight } = useElementSize(summary, undefined, { box: 'border-box' })
@@ -73,6 +78,9 @@ function finishDrag(event: TouchEvent) {
   dragHeight.value = undefined
 }
 const title = ref<HTMLHeadingElement>()
+onMounted(() => {
+  if (mobile.value) title.value?.focus({ preventScroll: true })
+})
 const switchHeight = ref<number>()
 let focusOverview = false
 
@@ -113,9 +121,14 @@ const stats = computed(() =>
         { label: 'Fasilitas kesehatan terpetakan', value: props.loading || props.failed ? undefined : props.facilities.length, unit: 'lokasi' },
       ]
 )
-watch(expanded, () => {
-  if (content.value) content.value.scrollTop = 0
-})
+watch(
+  expanded,
+  (open) => {
+    const page = content.value
+    if (page) page.scrollTop = open && page.clientHeight < Math.floor(summaryHeight.value) ? summaryHeight.value : 0
+  },
+  { flush: 'post' }
+)
 </script>
 
 <template>
@@ -137,31 +150,29 @@ watch(expanded, () => {
     @touchcancel="finishDrag"
     @keydown.esc.prevent="emit('close')"
   >
-    <IconButton
+    <Button
       type="button"
-      variant="standard"
-      class="profile-grip h-6 w-full shrink-0 lg:hidden"
-      :ariaLabel="expanded ? 'Ringkas profil' : 'Perluas profil'"
+      variant="text"
+      class="profile-grip w-full shrink-0 lg:hidden"
       v-bind="{ 'aria-expanded': expanded, 'aria-controls': 'kalongan-profile-content' }"
       @click="expanded = !expanded"
     >
-      <span class="profile-grip-mark" />
-    </IconButton>
+      {{ expanded ? 'Ringkas profil' : 'Lihat detail' }}
+      <template #trailing><Icon :name="expanded ? 'arrow-down-s' : 'arrow-up-s'" /></template>
+    </Button>
     <Transition name="profile-page" mode="out-in" @before-leave="leaveProfile" @enter="enterProfile" @after-enter="finishProfileSwitch">
-      <div :key="selected ?? ''" class="profile-page flex min-h-0 flex-1 flex-col">
+      <div :key="selected ?? ''" ref="content" class="profile-page flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:overflow-visible">
         <div ref="summary" class="shrink-0">
-          <header class="flex items-center gap-1 px-4 pt-3">
+          <header class="flex items-center gap-1 px-4 lg:pt-3">
             <IconButton v-if="selected" type="button" variant="standard" ariaLabel="Kembali ke Kalongan" class="-ml-2 shrink-0" @click="goBack">
               <Icon name="arrow-left" />
             </IconButton>
             <h2 id="kalongan-profile-title" ref="title" tabindex="-1" class="relative min-w-0 text-xl font-semibold leading-tight tracking-tight" aria-live="polite">
               <span class="block">{{ selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Tentang Kalongan' }}</span>
             </h2>
-            <div class="ml-auto flex shrink-0 items-center gap-1">
-              <IconButton type="button" variant="standard" ariaLabel="Tutup profil" class="hidden lg:inline-flex" @click="emit('close')">
-                <Icon name="close" />
-              </IconButton>
-            </div>
+            <IconButton type="button" variant="standard" ariaLabel="Tutup profil" class="ml-auto shrink-0" @click="emit('close')">
+              <Icon name="close" />
+            </IconButton>
           </header>
           <div class="relative" aria-live="polite">
             <div class="px-4 pb-4 pt-1">
@@ -180,8 +191,7 @@ watch(expanded, () => {
         </div>
         <div
           id="kalongan-profile-content"
-          ref="content"
-          class="profile-content min-h-0 overflow-y-auto overscroll-contain px-4"
+          class="profile-content shrink-0 px-4 lg:shrink lg:overflow-y-auto lg:overscroll-contain"
           :class="{ 'profile-content-compact': detailsInert }"
           :inert="detailsInert"
         >
@@ -202,10 +212,22 @@ watch(expanded, () => {
                   </li>
                 </ul>
               </section>
+              <dl v-if="fields.length" class="mb-4 text-sm">
+                <div v-for="[label, value] in fields" :key="label" class="gis-popup-row">
+                  <dt>{{ label }}</dt>
+                  <dd>{{ formatAttribute(value) }}</dd>
+                </div>
+              </dl>
               <section v-if="selected" class="mt-2">
                 <h3 class="text-sm font-semibold">Komoditas buah</h3>
                 <ul v-if="fruits.length" class="mt-2 flex flex-wrap gap-1.5">
-                  <li v-for="fruit in fruits" :key="fruit" class="rounded-full bg-surface-container-high px-2.5 py-1 text-sm capitalize">{{ fruit }}</li>
+                  <li v-for="fruit in fruits" :key="fruit" class="text-sm capitalize">
+                    <a v-if="showPhotos && commodityPhotos[fruit]" :href="commodityPhotos[fruit].source" target="_blank" :aria-label="`Sumber foto ${fruit}`" class="block w-20">
+                      <img :src="commodityPhotos[fruit].url" alt="" loading="lazy" class="aspect-[4/3] w-full rounded-lg object-cover" />
+                      {{ fruit }}
+                    </a>
+                    <span v-else class="block rounded-full bg-surface-container-high px-2.5 py-1">{{ fruit }}</span>
+                  </li>
                 </ul>
                 <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat.</p>
               </section>
@@ -228,7 +250,6 @@ watch(expanded, () => {
         </div>
       </div>
     </Transition>
-    <div class="profile-toolbar-blur lg:hidden" aria-hidden="true" />
   </aside>
 </template>
 
@@ -244,7 +265,7 @@ watch(expanded, () => {
   border-radius: 1.5rem 1.5rem 0 0;
   overflow: hidden;
   @apply bg-surface-container;
-  --profile-controls-clearance: calc(var(--map-controls-bottom) + var(--map-profile-clearance, 6rem) + var(--map-keyboard-offset, 0px));
+  --profile-controls-clearance: calc(var(--map-controls-bottom) + var(--map-profile-clearance, 7rem) + var(--map-keyboard-offset, 0px));
 }
 .profile-grip {
   touch-action: none;
@@ -252,35 +273,6 @@ watch(expanded, () => {
 }
 .profile-grip::after {
   display: none;
-}
-.profile-toolbar-blur {
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
-  inset: auto 0 0;
-  height: calc(var(--profile-controls-clearance) + 1.5rem);
-}
-.profile-toolbar-blur::before,
-.profile-toolbar-blur::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-.profile-toolbar-blur::before {
-  backdrop-filter: blur(6px);
-  mask-image: linear-gradient(transparent, black 70%);
-}
-.profile-toolbar-blur::after {
-  @apply bg-surface-container/[55%];
-  backdrop-filter: blur(14px);
-  mask-image: linear-gradient(transparent 15%, black);
-}
-.profile-grip :deep(.profile-grip-mark) {
-  width: 2.5rem;
-  height: 0.25rem;
-  border-radius: 999px;
-  background: currentColor;
-  opacity: 0.35;
 }
 .profile-page-enter-active {
   transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);
@@ -298,17 +290,18 @@ watch(expanded, () => {
 }
 @media (max-width: 1023px) {
   .kalongan-profile {
-    --profile-compact: calc(1.5rem + var(--profile-summary-height, 8.5rem) + var(--profile-controls-clearance));
+    --profile-compact: calc(2.5rem + var(--profile-summary-height, 8.5rem) + var(--profile-controls-clearance));
     --profile-expanded: min(calc(var(--profile-compact) + var(--profile-details-height) + 1rem), max(var(--profile-compact), 84dvh));
     height: var(--profile-switch-height, clamp(0px, var(--profile-drag-height, var(--profile-snap, var(--profile-compact))), var(--profile-expanded)));
-    max-height: 100dvh;
+    max-height: calc(100dvh - 7.5rem - env(safe-area-inset-top, 0px));
     transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .profile-content {
-    flex: 1;
-    padding-bottom: calc(var(--profile-controls-clearance) + 1rem);
+  .profile-page {
+    margin-bottom: var(--profile-controls-clearance);
   }
   .profile-content-compact {
+    height: 0;
+    padding-bottom: 0;
     overflow: hidden;
   }
   .profile-expanded {

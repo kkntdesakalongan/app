@@ -17,7 +17,7 @@ import { containsFacility, dusunName } from './kalonganProfile'
 import MapSearch, { type MapSearchItem } from './MapSearch.vue'
 import { gisLayers, useGisLayers } from './useGisLayers'
 import { GisRasterTiles } from './gisRasterTiles'
-import { gisFeaturePopup, progeoPopup } from './progeoPopups'
+import { fruitNames, gisFeaturePopup, progeoFields, progeoPopup } from './progeoPopups'
 import type { EwsFilters } from './ewsFilters'
 import { kalonganBoundingBox, useEwsStations, type EwsStation } from './useEwsStations'
 
@@ -39,6 +39,7 @@ const legendOpen = ref(!mobile.value)
 const legendCard = ref<InstanceType<typeof Card>>()
 const host = ref<HTMLElement>()
 const toolbar = ref<HTMLElement>()
+const secondaryControls = ref<HTMLElement>()
 const attribution = ref<HTMLElement>()
 const keyboardOffset = ref(0)
 const pinSearch = shallowRef<MapSearchItem[]>([])
@@ -53,9 +54,7 @@ const searchItems = computed(() => [
       title: name,
       detail: 'Dusun',
       icon: 'community',
-      select: () => {
-        selectProfileDusun(name, true)
-      },
+      select: () => selectProfileDusun(name),
     })),
   ...pinSearch.value,
   ...stationSearch.value,
@@ -70,7 +69,8 @@ const searchItems = computed(() => [
     })),
 ])
 const profileOpen = ref(false)
-const profileTrigger = ref<InstanceType<typeof IconButton>>()
+const profileTrigger = ref<InstanceType<typeof IconButton | typeof Button>>()
+const profile = ref<InstanceType<typeof KalonganProfile>>()
 const profileDusun = ref<string>()
 const profileLoading = ref(false)
 const profileFailed = ref(false)
@@ -84,20 +84,20 @@ const profileNames = computed(() =>
     .flatMap((feature) => dusunName(feature) ?? [])
     .sort((a, b) => a.localeCompare(b, 'id'))
 )
-const profileBoundary = computed(() => (profileDusun.value ? profileFeatures('dusun-demografi').find((feature) => dusunName(feature) === profileDusun.value) : undefined))
-const profileFruits = computed(() => {
-  const value = profileFeatures('dusun-komoditas').find((feature) => profileDusun.value && dusunName(feature) === profileDusun.value)?.properties?.BUAH
-  return typeof value === 'string'
-    ? [
-        ...new Set(
-          value
-            .toLocaleLowerCase('id')
-            .split(',')
-            .map((fruit) => fruit.trim())
-            .filter((fruit) => fruit && fruit !== '-')
-        ),
-      ]
-    : []
+const profileCommodity = computed(() => profileFeatures('dusun-komoditas').find((feature) => profileDusun.value && dusunName(feature) === profileDusun.value))
+const profileBoundary = computed(() => {
+  if (!profileDusun.value) return undefined
+  return profileFeatures('dusun-demografi').find((feature) => dusunName(feature) === profileDusun.value) ?? (mobile.value ? profileCommodity.value : undefined)
+})
+const profileFields = computed(() => {
+  const properties = profileBoundary.value?.properties
+  if (!mobile.value || !properties) return []
+  if (gis.selected.value.includes('dusun-demografi')) {
+    const fields = { ...properties }
+    for (const field of ['KK', 'PENDUDUK']) if (profileNumber(field)) delete fields[field]
+    return progeoFields(fields)
+  }
+  return progeoFields({ RW: properties.RW, ...(gis.selected.value.includes('dusun-komoditas') && { Id: properties.Id }) })
 })
 const profileFacilities = computed(() =>
   (['posyandu', 'puskesmas'] as const).flatMap((code) =>
@@ -125,25 +125,30 @@ function closeProfile() {
   if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true })
 }
 function toggleProfile() {
+  if (mobile.value) legendOpen.value = false
   if (profileOpen.value) {
     closeProfile()
     return
   }
+  if (mobile.value) profileDusun.value = undefined
   profileOpen.value = true
   map?.closePopup()
 }
 watch([profileOpen, gis.available], ([open]) => {
   if (open) void loadProfile()
 })
-function selectProfileDusun(name: string, focus = false) {
+function selectProfileDusun(name: string, source: 'map' | 'search' | 'profile' = 'search') {
   profileDusun.value = name
-  if (!profileOpen.value) return false
+  if (mobile.value) {
+    profileOpen.value = true
+    if (source !== 'profile') profile.value?.collapse()
+  }
+  if (!profileOpen.value) return
   map?.closePopup()
-  if (focus && profileBoundary.value) {
+  if ((mobile.value || source !== 'map') && profileBoundary.value) {
     const bounds = L.geoJSON(profileBoundary.value).getBounds()
     focusBounds(bounds, 17)
   }
-  return true
 }
 async function focusProfileFacility({ code, feature }: (typeof profileFacilities.value)[number]) {
   if (!gis.selected.value.includes(code)) await toggleGisLayer(code, code)
@@ -152,7 +157,6 @@ async function focusProfileFacility({ code, feature }: (typeof profileFacilities
   const position = L.latLng(latitude, longitude)
   vectorLayers.get(code)?.eachLayer((layer) => {
     if (!(layer instanceof L.Marker) || !layer.getLatLng().equals(position)) return
-    if (mobile.value) closeProfile()
     focusFeature(layer)
   })
 }
@@ -181,8 +185,9 @@ onClickOutside(
   },
   { ignore: ['.map-welcome', '[data-slot=dialog-overlay]'] }
 )
-watch(mobile, () => {
+watch(mobile, (isMobile) => {
   layersOpen.value = false
+  if (isMobile) legendOpen.value = false
 })
 async function closeLayers() {
   layersOpen.value = false
@@ -268,10 +273,16 @@ async function toggleGisLayer(id: string, code: GisDatasetCode) {
 }
 function focusBounds(bounds: L.LatLngBounds, maxZoom: number) {
   if (!map || !bounds.isValid()) return
+  const top = (toolbar.value?.offsetHeight ?? 64) + 16
+  let bottom = 112
+  if (profileOpen.value && mobile.value && secondaryControls.value) {
+    const controls = map.getContainer().getBoundingClientRect().bottom - secondaryControls.value.getBoundingClientRect().top - keyboardOffset.value
+    bottom = Math.min(controls + 176, map.getSize().y - top - 32)
+  }
   map.fitBounds(bounds, {
     maxZoom,
-    paddingTopLeft: L.point(profileOpen.value && !mobile.value ? 372 : 20, (toolbar.value?.offsetHeight ?? 64) + 16),
-    paddingBottomRight: L.point(20, profileOpen.value && mobile.value ? 260 : 112),
+    paddingTopLeft: L.point(profileOpen.value && !mobile.value ? 372 : 20, top),
+    paddingBottomRight: L.point(20, bottom),
     animate: false,
   })
 }
@@ -351,9 +362,27 @@ function renderGis() {
         if (profileName) {
           featureLayer.on('click keypress', (event: L.LeafletMouseEvent | L.LeafletKeyboardEvent) => {
             if (event.originalEvent instanceof KeyboardEvent && event.originalEvent.key !== 'Enter') return
-            selectProfileDusun(profileName)
+            selectProfileDusun(profileName, 'map')
           })
         }
+        if (progeo) {
+          const title = name ?? feature.properties?.Nama
+          if (typeof title !== 'string' || !title.trim()) return
+          const point = legend[0]
+          const id = `gis:${typeof name === 'string' ? name : `${code}:${title}`}`
+          const item: MapSearchItem = {
+            id,
+            title,
+            detail: typeof name === 'string' ? 'Dusun' : definition.label,
+            icon: point?.symbol === 'point' ? point.icon : 'community',
+            select: () => {
+              if (profileName) selectProfileDusun(profileName)
+              if (!profileName || !profileOpen.value) focusFeature(featureLayer)
+            },
+          }
+          places.set(id, item)
+        }
+        if (profileName && mobile.value) return
         featureLayer.bindPopup(
           () => {
             const popup = featureLayer.getPopup()
@@ -395,22 +424,6 @@ function renderGis() {
             if (profileOpen.value) featureLayer.closePopup()
           })
         }
-        if (progeo) {
-          const title = name ?? feature.properties?.Nama
-          if (typeof title !== 'string' || !title.trim()) return
-          const point = legend[0]
-          const id = `gis:${typeof name === 'string' ? name : `${code}:${title}`}`
-          const item: MapSearchItem = {
-            id,
-            title,
-            detail: typeof name === 'string' ? 'Dusun' : definition.label,
-            icon: point?.symbol === 'point' ? point.icon : 'community',
-            select: () => {
-              if (!profileName || !selectProfileDusun(profileName, true)) focusFeature(featureLayer)
-            },
-          }
-          places.set(id, item)
-        }
       },
     }
     const vectorLayer = L.geoJSON(overlay.data, options).addTo(gisGroup)
@@ -424,7 +437,7 @@ function mapGisLegend(layer: (typeof gisLayers)[number]): ReturnType<typeof gisL
   return isGisTileDataset(layer.code) ? [] : gisLegend(layer.id)
 }
 const visibleLegends = computed(() => gisLayers.filter((layer) => gis.selected.value.includes(layer.id)).map((layer) => ({ ...layer, entries: mapGisLegend(layer) })))
-watch([gis.selected, gis.datasets], renderGis)
+watch([gis.selected, gis.datasets, mobile], renderGis)
 watch([profileOpen, profileBoundary], ([open, boundary]) => {
   profileHighlight?.remove()
   profileHighlight =
@@ -573,6 +586,9 @@ onMounted(() => {
   const locationMap = L.map(host.value, { zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate, zoomControl: false, zoomSnap: 0.25 })
   const initialZoom = Math.min(locationMap.getBoundsZoom(bounds, false, L.point(32, 32)), 15)
   map = locationMap.setView(kalonganCenter, initialZoom)
+  map.on('popupopen', () => {
+    if (mobile.value) profileOpen.value = false
+  })
   map.createPane('gis-tiles').style.zIndex = '345'
   map.createPane('gis-polygons').style.zIndex = '350'
   gisPolygonRenderer = L.canvas({ pane: 'gis-polygons' })
@@ -644,7 +660,7 @@ onBeforeUnmount(() => {
       </defs>
     </svg>
     <div ref="host" class="absolute inset-0 z-0" aria-label="Location map" />
-    <div ref="toolbar" class="map-toolbar absolute inset-x-0 top-0 z-[500] px-5 py-5 text-on-surface sm:px-7 sm:py-6">
+    <div ref="toolbar" class="map-toolbar absolute inset-x-0 top-0 z-[498] lg:z-[500] px-5 py-5 text-on-surface sm:px-7 sm:py-6">
       <div class="map-atmosphere pointer-events-none absolute inset-x-0 -bottom-16 top-0" aria-hidden="true">
         <div />
         <div />
@@ -654,11 +670,11 @@ onBeforeUnmount(() => {
         <div class="flex min-w-0 items-center gap-1">
           <slot />
           <IconButton
+            v-if="!mobile"
             ref="profileTrigger"
             variant="standard"
             type="button"
             ariaLabel="Tentang Kalongan"
-            class="map-profile-trigger"
             v-bind="{ title: 'Tentang Kalongan', 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
             @click="toggleProfile"
           >
@@ -684,25 +700,28 @@ onBeforeUnmount(() => {
     <Transition name="map-profile">
       <KalonganProfile
         v-if="profileOpen"
+        ref="profile"
         :style="{ '--map-keyboard-offset': `${keyboardOffset}px` }"
         :dusun="profileNames"
         :selected="profileDusun"
         :population="profileNumber('PENDUDUK')"
         :households="profileNumber('KK')"
-        :fruits="profileFruits"
+        :fruits="fruitNames(profileCommodity?.properties?.BUAH)"
+        :fields="profileFields"
+        :show-photos="mobile && gis.selected.value.includes('dusun-komoditas')"
         :facilities="profileFacilities"
         :loading="profileLoading || gis.loading.value"
         :failed="profileFailed"
         @close="closeProfile"
         @overview="profileDusun = undefined"
-        @select="selectProfileDusun($event, true)"
+        @select="selectProfileDusun($event, 'profile')"
         @facility="focusProfileFacility"
         @retry="loadProfile"
       />
     </Transition>
     <DialogRoot v-model:open="layersOpen" :modal="false">
       <div class="map-controls absolute flex items-end gap-2" :style="{ '--map-keyboard-offset': `${keyboardOffset}px` }">
-        <div class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
+        <div ref="secondaryControls" class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
           <div v-if="showLocationAction || mapError || retryingMap" class="map-helpers flex items-center justify-end gap-2" :inert="layersOpen">
             <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
               <Button type="button" variant="filled" class="map-location-trigger w-full min-w-0 px-3" :disabled="locationState === 'locating'" @click="locate">
@@ -726,17 +745,29 @@ onBeforeUnmount(() => {
           <MapSearch class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
         </div>
         <Card ref="legendCard" variant="filled" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 overflow-visible bg-transparent p-0 lg:w-64 lg:flex-none">
-          <CollapsibleRoot v-model:open="legendOpen" class="flex flex-col-reverse">
+          <CollapsibleRoot v-model:open="legendOpen" class="flex gap-2">
             <CollapsibleTrigger
-              class="map-legend-trigger map-drawer-trigger group flex w-full items-center justify-between gap-2 px-4 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              class="map-legend-trigger map-drawer-trigger group flex min-w-0 flex-1 items-center justify-center gap-1 px-2 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:justify-between lg:gap-2 lg:px-4"
             >
               <span class="flex items-center gap-2"
-                ><span aria-hidden="true" class="inline-flex text-primary"><Icon name="map-2" size="lg" /></span>Legend</span
+                ><span v-if="!mobile" aria-hidden="true" class="inline-flex text-primary"><Icon name="map-2" size="lg" /></span>{{ mobile ? 'Legenda' : 'Legend' }}</span
               >
               <span aria-hidden="true" class="inline-flex transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-data-[state=open]:rotate-180 motion-reduce:transition-none">
                 <Icon name="arrow-up-s" />
               </span>
             </CollapsibleTrigger>
+            <Button
+              v-if="mobile"
+              ref="profileTrigger"
+              type="button"
+              :variant="profileOpen ? 'tonal' : 'elevated'"
+              class="relative z-10 min-w-0 flex-1 gap-1 whitespace-nowrap px-2 shadow-md"
+              v-bind="{ 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
+              @click="toggleProfile"
+            >
+              Profil desa
+              <template #trailing><Icon :name="profileOpen ? 'arrow-down-s' : 'arrow-up-s'" /></template>
+            </Button>
             <CollapsibleContent class="legend-content map-drawer">
               <div class="map-drawer-surface">
                 <div class="legend-items space-y-2 overflow-y-auto overscroll-contain border-b border-outline-variant/50 px-3 py-2 text-xs">
@@ -843,13 +874,21 @@ onBeforeUnmount(() => {
   --map-controls-right: max(1rem, env(safe-area-inset-right, 0px));
 }
 .location-map:has(.map-helpers) {
-  --map-profile-clearance: 9rem;
+  --map-profile-clearance: 10rem;
+}
+@media (max-width: 1023px) and (max-height: 520px) {
+  .location-map:has(.kalongan-profile) {
+    --map-profile-clearance: 3rem;
+  }
+  .location-map:has(.kalongan-profile) .map-secondary-controls {
+    visibility: hidden;
+  }
 }
 @media (max-width: 639px) {
-  .map-toolbar:has(.map-profile-trigger) {
+  .map-toolbar {
     padding-inline: 1rem;
   }
-  .map-toolbar-row:has(.map-profile-trigger) {
+  .map-toolbar-row {
     column-gap: 0.25rem;
   }
 }
@@ -1163,6 +1202,11 @@ onBeforeUnmount(() => {
 }
 .map-drawer-trigger {
   @apply relative z-10 rounded-full bg-surface-container-highest text-base font-normal text-on-surface shadow-md;
+}
+@media (max-width: 1023px) {
+  .map-legend-trigger {
+    @apply text-sm font-medium;
+  }
 }
 .map-drawer {
   @apply absolute inset-x-0 overflow-hidden bg-surface-container-low text-on-surface shadow-lg;

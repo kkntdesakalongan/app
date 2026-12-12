@@ -24,24 +24,28 @@ const labels: Readonly<Record<string, string>> = {
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 })
 
-function formatAttribute(value: unknown) {
+export function formatAttribute(value: unknown) {
   if (typeof value === 'number') return number.format(value)
   if (typeof value === 'boolean') return value ? 'Ya' : 'Tidak'
   if (typeof value === 'string' && value !== '-') return value
   return 'Tidak tersedia'
 }
 
-function addFruitPhotos(content: HTMLElement, value: unknown) {
-  if (typeof value !== 'string') return
-  const fruits = [
+export function fruitNames(value: unknown) {
+  if (typeof value !== 'string') return []
+  return [
     ...new Set(
       value
-        .toLowerCase()
+        .toLocaleLowerCase('id')
         .split(',')
         .map((fruit) => fruit.trim())
+        .filter((fruit) => fruit && fruit !== '-')
     ),
   ]
-  const photos = fruits.flatMap((fruit) => (commodityPhotos[fruit] ? [{ fruit, photo: commodityPhotos[fruit] }] : []))
+}
+
+function addFruitPhotos(content: HTMLElement, value: unknown) {
+  const photos = fruitNames(value).flatMap((fruit) => (commodityPhotos[fruit] ? [{ fruit, photo: commodityPhotos[fruit] }] : []))
   if (!photos.length) return
 
   const gallery = document.createElement('section')
@@ -95,12 +99,15 @@ export function gisFeaturePopup(title: string, fields: [string, unknown][], frui
   return content
 }
 
+export function progeoFields(properties: Record<string, unknown>) {
+  return Object.entries(labels)
+    .filter(([field]) => field in properties)
+    .map(([field, label]): [string, unknown] => [label, properties[field]])
+}
+
 export function progeoPopup(code: ProgeoCode | 'batas-dusun', feature: Feature, companion?: Feature) {
   const properties: Record<string, unknown> =
     code === 'batas-dusun' ? { 'NAMA DUSUN': feature.properties?.['NAMA DUSUN'], RW: feature.properties?.RW } : { ...companion?.properties, ...feature.properties }
   const title = properties['NAMA DUSUN'] ?? properties.Nama ?? progeoDatasets.find((dataset) => dataset.code === code)?.name ?? 'Batas Dusun'
-  const fields = Object.entries(labels)
-    .filter(([field]) => field in properties)
-    .map(([field, label]): [string, unknown] => [label, properties[field]])
-  return gisFeaturePopup(String(title), fields, properties.BUAH)
+  return gisFeaturePopup(String(title), progeoFields(properties), properties.BUAH)
 }
