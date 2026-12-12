@@ -754,7 +754,7 @@ onBeforeUnmount(() => {
         <div ref="secondaryControls" class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
           <div class="map-helpers flex min-h-10 items-center justify-end gap-2 lg:empty:hidden" :inert="layersOpen">
             <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
-              <Button type="button" variant="filled" class="map-location-trigger w-full min-w-0 px-3" :disabled="locationState === 'locating'" @click="locate">
+              <Button type="button" variant="elevated" class="map-control map-location-trigger w-full min-w-0 px-3" :disabled="locationState === 'locating'" @click="locate">
                 <template #leading><Icon name="crosshair" /></template>
                 <span class="truncate" aria-live="polite">{{ locationState === 'locating' ? 'Mencari lokasi…' : 'Izinkan lokasi' }}</span>
               </Button>
@@ -763,8 +763,8 @@ onBeforeUnmount(() => {
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger as-child>
-                    <IconButton type="button" variant="filled" tone="error" ariaLabel="Refresh map data" class="map-control-square" :disabled="retryingMap" @click="retryMap">
-                      <Icon name="refresh" :class="{ 'motion-safe:animate-spin': retryingMap }" />
+                    <IconButton type="button" variant="standard" tone="error" ariaLabel="Refresh map data" class="map-control map-control-square" :disabled="retryingMap" @click="retryMap">
+                      <Icon name="refresh" class="text-error" :class="{ 'motion-safe:animate-spin': retryingMap }" />
                     </IconButton>
                   </TooltipTrigger>
                   <TooltipContent>{{ retryingMap ? 'Refreshing map data…' : mapError }}</TooltipContent>
@@ -774,10 +774,10 @@ onBeforeUnmount(() => {
           </div>
           <MapSearch class="pointer-events-auto" :items="searchItems" :loading="profileLoading" @focusin="mobile && (legendOpen = false)" />
         </div>
-        <div class="relative z-[500] flex min-w-0 flex-1 gap-2 lg:w-64 lg:flex-none" :inert="layersOpen">
-          <CollapsibleRoot ref="legendRoot" v-model:open="legendOpen" class="min-w-0 flex-1">
+        <div class="relative z-[500] grid min-w-0 flex-1 grid-cols-2 gap-2 lg:w-64 lg:flex-none lg:grid-cols-1" :inert="layersOpen">
+          <CollapsibleRoot ref="legendRoot" v-model:open="legendOpen" class="min-w-0">
             <CollapsibleTrigger as-child>
-              <Button type="button" :variant="legendOpen ? 'tonal' : 'elevated'" class="relative z-10 w-full min-w-0 gap-1 px-2 lg:justify-between lg:px-4">
+              <Button type="button" variant="elevated" class="map-control relative z-10 w-full min-w-0 gap-1 px-2 lg:justify-between lg:px-4">
                 <template v-if="!mobile" #leading><Icon name="map-2" /></template>
                 {{ mobile ? 'Legenda' : 'Legend' }}
                 <template #trailing><Icon :name="legendOpen ? 'arrow-down-s' : 'arrow-up-s'" /></template>
@@ -828,8 +828,8 @@ onBeforeUnmount(() => {
             v-if="mobile"
             ref="profileTrigger"
             type="button"
-            :variant="profileOpen ? 'tonal' : 'elevated'"
-            class="relative z-10 min-w-0 flex-1 gap-1 whitespace-nowrap px-2"
+            variant="elevated"
+            class="map-control relative z-10 w-full min-w-0 gap-1 whitespace-nowrap px-2"
             v-bind="{ 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
             @click="toggleProfile"
           >
@@ -859,21 +859,15 @@ onBeforeUnmount(() => {
                 </div>
                 <footer class="flex shrink-0 items-center justify-between pl-4">
                   <DialogTitle class="text-sm font-medium leading-5">Map layers</DialogTitle>
-                  <IconButton
-                    type="button"
-                    variant="tonal"
-                    ariaLabel="Close map layers"
-                    class="map-layers-button map-control-square border-0 focus-visible:outline-offset-[-3px]"
-                    @click="closeLayers"
-                  />
+                  <IconButton type="button" variant="standard" ariaLabel="Close map layers" class="map-control-square border-0 focus-visible:outline-offset-[-3px]" @click="closeLayers" />
                 </footer>
               </DialogContent>
             </Transition>
           </div>
           <DialogTrigger as-child>
-            <IconButton v-show="!layersOpen" type="button" variant="tonal" ariaLabel="Map layers" class="map-layers-button map-control-square border-0 focus-visible:outline-offset-[-3px]" />
+            <IconButton v-show="!layersOpen" type="button" variant="standard" ariaLabel="Map layers" class="map-control map-control-square border-0 focus-visible:outline-offset-[-3px]" />
           </DialogTrigger>
-          <span class="map-layers-icon text-on-secondary-container" aria-hidden="true">
+          <span class="map-layers-icon text-on-surface" aria-hidden="true">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
               <MotionPath :initial="false" :animate="{ d: layersOpen ? 'M 6 6 L 9 9 L 12 12 L 15 15 L 18 18' : 'M 4 8 L 12 4 L 20 8 L 12 12 L 4 8' }" :transition="layersIconTransition" />
               <MotionPath :initial="false" :animate="{ d: layersOpen ? 'M 12 12 L 12 12 L 12 12' : 'M 4 12 L 12 16 L 20 12', opacity: layersOpen ? 0 : 1 }" :transition="layersIconTransition" />
@@ -883,7 +877,7 @@ onBeforeUnmount(() => {
           <span
             v-if="gis.selected.value.length && !layersOpen"
             aria-hidden="true"
-            class="pointer-events-none absolute -right-1 -top-1 rounded-full bg-on-secondary-container px-1.5 text-[10px] font-semibold leading-4 text-secondary-container tabular-nums"
+            class="pointer-events-none absolute -right-1 -top-1 rounded-full bg-on-surface px-1.5 text-[10px] font-semibold leading-4 text-surface-container-low tabular-nums"
             >{{ gis.selected.value.length }}</span
           >
         </div>
@@ -966,9 +960,6 @@ onBeforeUnmount(() => {
   min-width: var(--map-control-size);
   height: var(--map-control-size);
 }
-.map-location-trigger {
-  min-height: var(--map-control-size);
-}
 .map-secondary-controls {
   bottom: calc(var(--map-control-size) + 0.5rem);
 }
@@ -978,9 +969,6 @@ onBeforeUnmount(() => {
 .map-layers {
   --map-layers-width: var(--map-toolbar-width, calc(100cqw - var(--map-controls-left) - var(--map-controls-right)));
   --map-layers-height: min(20rem, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 5rem));
-}
-.map-layers-button {
-  -webkit-tap-highlight-color: transparent;
 }
 .map-layers-icon {
   position: absolute;
@@ -1228,8 +1216,17 @@ onBeforeUnmount(() => {
     justify-self: center;
   }
 }
-.map-drawer-trigger {
-  @apply relative z-10 rounded-full bg-surface-container-highest text-base font-normal text-on-surface shadow-md;
+.map-controls .map-control {
+  @apply rounded-full bg-surface-container-low text-on-surface;
+  height: var(--map-control-size);
+  min-height: var(--map-control-size);
+  box-shadow: var(--md-sys-elevation-level-1);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: none) {
+  .map-controls .map-control:hover:not(:active, :focus-visible)::before {
+    opacity: 0;
+  }
 }
 .map-drawer {
   @apply absolute inset-x-0 overflow-hidden bg-surface-container-low text-on-surface shadow-lg;

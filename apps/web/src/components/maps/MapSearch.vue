@@ -124,7 +124,7 @@ watch(query, () => {
           </div>
         </div>
       </CollapsibleContent>
-      <div class="map-search-pill map-drawer-trigger">
+      <div class="relative z-10">
         <SearchBox
           v-model="query"
           :debounced="false"
@@ -142,7 +142,7 @@ watch(query, () => {
             onFocus: () => (open = true),
             onKeydown,
           }"
-          class="map-search-input items-center rounded-full pl-4 pr-12"
+          class="map-control items-center gap-2 pl-3 pr-12"
         />
         <IconButton v-if="query" type="button" variant="standard" ariaLabel="Hapus pencarian" class="absolute right-1 top-1/2 size-9 min-w-9 -translate-y-1/2" @click="clearQuery">
           <Icon name="close" />
@@ -174,11 +174,7 @@ watch(query, () => {
 .map-search-empty {
   padding-bottom: var(--map-drawer-overlap);
 }
-.map-search-input {
-  height: var(--map-control-size);
-  outline: none;
-}
-.map-search-input :deep(input::placeholder) {
-  @apply text-on-surface-variant;
+.map-control :deep(input::placeholder) {
+  @apply text-sm font-medium tracking-normal text-on-surface;
 }
 </style>
