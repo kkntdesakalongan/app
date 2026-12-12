@@ -126,7 +126,9 @@ watch(
   expanded,
   (open) => {
     const page = content.value
-    if (page) page.scrollTop = open && page.clientHeight < Math.floor(summaryHeight.value) ? summaryHeight.value : 0
+    if (!page) return
+    const visibleHeight = page.clientHeight - parseFloat(getComputedStyle(page).scrollPaddingBottom)
+    page.scrollTop = open && visibleHeight < Math.floor(summaryHeight.value) ? summaryHeight.value : 0
   },
   { flush: 'post' }
 )
@@ -246,6 +248,7 @@ watch(
         </div>
       </div>
     </Transition>
+    <div class="profile-toolbar-blur lg:hidden" aria-hidden="true" />
   </aside>
 </template>
 
@@ -269,6 +272,28 @@ watch(
 }
 .profile-grip::after {
   display: none;
+}
+.profile-toolbar-blur {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  inset: auto 0 0;
+  height: calc(var(--profile-controls-clearance) + 1.5rem);
+}
+.profile-toolbar-blur::before,
+.profile-toolbar-blur::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.profile-toolbar-blur::before {
+  backdrop-filter: blur(6px);
+  mask-image: linear-gradient(transparent, black 70%);
+}
+.profile-toolbar-blur::after {
+  @apply bg-surface-container/[55%];
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(transparent 15%, black);
 }
 .profile-grip :deep(.profile-grip-mark) {
   width: 2.5rem;
@@ -300,10 +325,13 @@ watch(
     transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .profile-page {
-    margin-bottom: var(--profile-controls-clearance);
+    scroll-padding-bottom: var(--profile-controls-clearance);
+  }
+  .profile-content {
+    padding-bottom: calc(var(--profile-controls-clearance) + 1rem);
   }
   .profile-content-compact {
-    height: 0;
+    height: var(--profile-controls-clearance);
     padding-bottom: 0;
     overflow: hidden;
   }
