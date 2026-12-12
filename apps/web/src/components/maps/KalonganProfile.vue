@@ -110,17 +110,18 @@ function finishProfileSwitch() {
   focusOverview = false
 }
 const number = new Intl.NumberFormat('id-ID')
-const stats = computed(() =>
-  props.selected
+const stats = computed(() => {
+  const counts = props.selected
     ? [
-        { label: 'Penduduk', value: props.population, unit: 'jiwa' },
-        { label: 'Kepala keluarga', value: props.households, unit: 'KK' },
+        { value: props.population, unit: 'jiwa' },
+        { value: props.households, unit: 'KK' },
       ]
     : [
-        { label: 'Dusun terpetakan', value: props.dusun.length || undefined, unit: 'dusun' },
-        { label: 'Fasilitas kesehatan terpetakan', value: props.loading || props.failed ? undefined : props.facilities.length, unit: 'lokasi' },
+        { value: props.dusun.length || undefined, unit: 'dusun' },
+        { value: props.loading || props.failed ? undefined : props.facilities.length, unit: 'fasilitas kesehatan' },
       ]
-)
+  return counts.flatMap(({ value, unit }) => (value === undefined ? [] : [{ value: number.format(value), unit }]))
+})
 watch(
   expanded,
   (open) => {
@@ -150,16 +151,16 @@ watch(
     @touchcancel="finishDrag"
     @keydown.esc.prevent="emit('close')"
   >
-    <Button
+    <IconButton
       type="button"
-      variant="text"
-      class="profile-grip w-full shrink-0 lg:hidden"
+      variant="standard"
+      class="profile-grip h-6 w-full shrink-0 lg:hidden"
+      :ariaLabel="expanded ? 'Ringkas profil' : 'Perluas profil'"
       v-bind="{ 'aria-expanded': expanded, 'aria-controls': 'kalongan-profile-content' }"
       @click="expanded = !expanded"
     >
-      {{ expanded ? 'Ringkas profil' : 'Lihat detail' }}
-      <template #trailing><Icon :name="expanded ? 'arrow-down-s' : 'arrow-up-s'" /></template>
-    </Button>
+      <span class="profile-grip-mark" />
+    </IconButton>
     <Transition name="profile-page" mode="out-in" @before-leave="leaveProfile" @enter="enterProfile" @after-enter="finishProfileSwitch">
       <div :key="selected ?? ''" ref="content" class="profile-page flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:overflow-visible">
         <div ref="summary" class="shrink-0">
@@ -168,25 +169,20 @@ watch(
               <Icon name="arrow-left" />
             </IconButton>
             <h2 id="kalongan-profile-title" ref="title" tabindex="-1" class="relative min-w-0 text-xl font-semibold leading-tight tracking-tight" aria-live="polite">
-              <span class="block">{{ selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Tentang Kalongan' }}</span>
+              <span class="block">{{ selected ? `Dusun ${selected.toLocaleLowerCase('id').replace(/(^|\s)\S/g, (letter) => letter.toLocaleUpperCase('id'))}` : 'Desa Kalongan' }}</span>
             </h2>
             <IconButton type="button" variant="standard" ariaLabel="Tutup profil" class="ml-auto shrink-0" @click="emit('close')">
               <Icon name="close" />
             </IconButton>
           </header>
-          <div class="relative" aria-live="polite">
-            <div class="px-4 pb-4 pt-1">
-              <p v-if="!selected" class="mt-2 text-sm leading-relaxed">Kecamatan Ungaran Timur, Kabupaten Semarang</p>
-              <dl v-if="stats.some(({ value }) => value !== undefined)" class="mt-3 grid grid-cols-2 gap-3">
-                <div v-for="{ label, value, unit } in stats.filter(({ value }) => value !== undefined)" :key="label">
-                  <dt class="text-xs text-on-surface-variant">{{ label }}</dt>
-                  <dd class="mt-0.5 text-xl font-semibold tabular-nums">
-                    {{ number.format(value ?? 0) }} <span class="text-xs font-normal">{{ unit }}</span>
-                  </dd>
-                </div>
-              </dl>
-              <p v-else-if="!loading && selected" class="mt-2 text-sm text-on-surface-variant">Data penduduk belum tersedia.</p>
-            </div>
+          <div class="px-4 pb-4" aria-live="polite">
+            <p v-if="!selected" class="text-sm leading-relaxed">Kecamatan Ungaran Timur, Kabupaten Semarang</p>
+            <ul v-if="stats.length" class="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+              <li v-for="{ value, unit } in stats" :key="unit" class="text-sm text-on-surface-variant">
+                <span class="text-xl font-semibold tabular-nums text-on-surface">{{ value }}</span> {{ unit }}
+              </li>
+            </ul>
+            <p v-else-if="!loading && selected" class="mt-2 text-sm text-on-surface-variant">Data penduduk belum tersedia.</p>
           </div>
         </div>
         <div
@@ -274,6 +270,13 @@ watch(
 .profile-grip::after {
   display: none;
 }
+.profile-grip :deep(.profile-grip-mark) {
+  width: 2.5rem;
+  height: 0.25rem;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.35;
+}
 .profile-page-enter-active {
   transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -290,7 +293,7 @@ watch(
 }
 @media (max-width: 1023px) {
   .kalongan-profile {
-    --profile-compact: calc(2.5rem + var(--profile-summary-height, 8.5rem) + var(--profile-controls-clearance));
+    --profile-compact: calc(1.5rem + var(--profile-summary-height, 8.5rem) + var(--profile-controls-clearance));
     --profile-expanded: min(calc(var(--profile-compact) + var(--profile-details-height) + 1rem), max(var(--profile-compact), 84dvh));
     height: var(--profile-switch-height, clamp(0px, var(--profile-drag-height, var(--profile-snap, var(--profile-compact))), var(--profile-expanded)));
     max-height: calc(100dvh - 7.5rem - env(safe-area-inset-top, 0px));

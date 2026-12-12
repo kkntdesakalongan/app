@@ -94,10 +94,11 @@ const profileFields = computed(() => {
   if (!mobile.value || !properties) return []
   if (gis.selected.value.includes('dusun-demografi')) {
     const fields = { ...properties }
+    delete fields.Id
     for (const field of ['KK', 'PENDUDUK']) if (profileNumber(field)) delete fields[field]
     return progeoFields(fields)
   }
-  return progeoFields({ RW: properties.RW, ...(gis.selected.value.includes('dusun-komoditas') && { Id: properties.Id }) })
+  return properties.RW ? progeoFields({ RW: properties.RW }) : []
 })
 const profileFacilities = computed(() =>
   (['posyandu', 'puskesmas'] as const).flatMap((code) =>
