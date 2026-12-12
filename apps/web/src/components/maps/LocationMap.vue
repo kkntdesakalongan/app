@@ -323,6 +323,7 @@ function renderGis() {
     const legend = gisLegend(definition.id)
     const options: L.GeoJSONOptions & L.PathOptions = {
       pane: gisPane(definition.id),
+      className: batasDusun ? 'batas-dusun' : '',
       renderer: definition.id === 'kerentanan-fisik' || definition.id === 'rumah' ? gisPolygonRenderer : undefined,
       style: (feature) => gisStyle(definition.id, feature),
       pointToLayer: (feature, latlng) => {
@@ -632,7 +633,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="location-map absolute inset-0 isolate overflow-hidden">
+  <div class="location-map absolute inset-0 isolate overflow-hidden" :class="{ 'capacity-active': gis.selected.value.includes('kapasitas') && !profileOpen }">
     <svg width="0" height="0" aria-hidden="true" class="pointer-events-none absolute text-info">
       <defs>
         <radialGradient :id="detectionFillId">
@@ -1030,6 +1031,9 @@ onBeforeUnmount(() => {
 
 <style>
 @reference "../../assets/main.css";
+.location-map.capacity-active .leaflet-interactive.batas-dusun {
+  pointer-events: visibleStroke;
+}
 .location-map .leaflet-tooltip.batas-dusun-label {
   background: transparent;
   border: 0;
