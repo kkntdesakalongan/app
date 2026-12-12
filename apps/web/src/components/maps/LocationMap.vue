@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, DialogContent, DialogRoot, DialogTitle, DialogTrigger } from 'reka-ui'
-import { Button, Card, IconButton, Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@southneuhof/loom-m3-vue'
+import { Button, IconButton, Toolbar, ToolbarButton, Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@southneuhof/loom-m3-vue'
 import { Icon, useCollection } from '@southneuhof/loom'
 import { breakpointsTailwind, onClickOutside, useBreakpoints, useEventListener, usePermission, useSupported } from '@vueuse/core'
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, useId, watch, watchEffect } from 'vue'
@@ -36,7 +36,10 @@ const MotionPath = motion.path
 const reducedMotion = useReducedMotion()
 const layersIconTransition = computed<$Transition>(() => (reducedMotion.value ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 38, mass: 0.85 }))
 const legendOpen = ref(!mobile.value)
-const legendCard = ref<InstanceType<typeof Card>>()
+const legendRoot = ref<InstanceType<typeof CollapsibleRoot>>()
+const popupHost = shallowRef<HTMLElement>()
+const canZoomIn = ref(false)
+const canZoomOut = ref(false)
 const host = ref<HTMLElement>()
 const toolbar = ref<HTMLElement>()
 const secondaryControls = ref<HTMLElement>()
@@ -190,6 +193,7 @@ function selectProfileDusun(name: string, source: 'map' | 'search' | 'profile' =
 }
 function showProfilePopup(position: L.LatLng, popup: HTMLElement) {
   map?.openPopup(popup, position, {
+    closeButton: false,
     className: 'location-popup gis-popup',
     autoPanPaddingTopLeft: L.point(12, (toolbar.value?.offsetHeight ?? 64) + 24),
     autoPanPaddingBottomRight: L.point(12, 100),
@@ -214,7 +218,7 @@ const locationWarning = computed(() => {
   return ''
 })
 onClickOutside(
-  legendCard,
+  legendRoot,
   () => {
     if (mobile.value) legendOpen.value = false
   },
@@ -428,7 +432,7 @@ function renderGis() {
             }
             return gisFeaturePopup(evacuationStyle(feature)?.label ?? definition.label, fields)
           },
-          { className: 'location-popup gis-popup', autoPanPaddingBottomRight: L.point(12, 52) }
+          { closeButton: false, className: 'location-popup gis-popup', autoPanPaddingBottomRight: L.point(12, 52) }
         )
         if (profileName) {
           featureLayer.on('popupopen', () => {
@@ -481,7 +485,7 @@ function renderPins() {
       content.append(description)
     }
     const toolbarHeight = host.value?.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect().height ?? 100
-    marker.bindPopup(content, { className: 'location-popup', maxWidth: 320, autoPanPaddingTopLeft: L.point(20, toolbarHeight + 20) })
+    marker.bindPopup(content, { closeButton: false, className: 'location-popup', maxWidth: 320, autoPanPaddingTopLeft: L.point(20, toolbarHeight + 20) })
     marker.addTo(markers)
     places.push({ id: `pin:${pin.id}`, title: pin.name, detail: pin.description || 'Lokasi', icon: 'map-pin', select: () => focusFeature(marker) })
   }
@@ -558,7 +562,7 @@ function renderEws() {
     updated.textContent = `Source update: ${station.sourceUpdatedAt && /^\d{4}-\d{2}-\d{2}/.test(station.sourceUpdatedAt) ? station.sourceUpdatedAt : 'Unavailable'}`
     content.append(updated)
     const toolbarHeight = host.value?.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect().height ?? 100
-    marker.bindPopup(content, { className: 'location-popup', maxWidth: 320, autoPanPaddingTopLeft: L.point(20, toolbarHeight + 20) })
+    marker.bindPopup(content, { closeButton: false, className: 'location-popup', maxWidth: 320, autoPanPaddingTopLeft: L.point(20, toolbarHeight + 20) })
     L.circle(marker.getLatLng(), {
       radius: 1_000,
       pane: 'ews-ranges',
@@ -595,8 +599,12 @@ onMounted(() => {
   const locationMap = L.map(host.value, { zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate, zoomControl: false, zoomSnap: 0.25 })
   const initialZoom = Math.min(locationMap.getBoundsZoom(bounds, false, L.point(32, 32)), 15)
   map = locationMap.setView(kalonganCenter, initialZoom)
-  map.on('popupopen', () => {
+  map.on('popupopen', ({ popup }) => {
+    popupHost.value = popup.getElement()
     if (mobile.value) profileOpen.value = false
+  })
+  map.on('popupclose', () => {
+    popupHost.value = undefined
   })
   map.createPane('gis-tiles').style.zIndex = '345'
   map.createPane('gis-polygons').style.zIndex = '350'
@@ -608,24 +616,17 @@ onMounted(() => {
   map.createPane('gis-profile').style.zIndex = '415'
   const dusunLabels = map.createPane('gis-dusun-labels')
   dusunLabels.style.zIndex = '425'
-  const syncDusunLabels = () => {
+  const syncZoom = () => {
+    canZoomIn.value = locationMap.getZoom() < locationMap.getMaxZoom()
+    canZoomOut.value = locationMap.getZoom() > locationMap.getMinZoom()
     dusunLabels.hidden = locationMap.getZoom() < dusunLabelMinZoom
   }
-  locationMap.on('zoomend', syncDusunLabels)
-  syncDusunLabels()
-  const zoom = L.control.zoom({ position: 'bottomleft' })
-  watch(
-    mobile,
-    (isMobile) => {
-      if (isMobile) zoom.remove()
-      else zoom.addTo(locationMap)
-    },
-    { immediate: true }
-  )
+  locationMap.on('zoomend zoomlevelschange', syncZoom)
   tiles = L.tileLayer(import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map)
+  syncZoom()
   const attributionControl = locationMap.attributionControl?.getContainer()
   if (attributionControl) attribution.value?.append(attributionControl)
   const viewport = window.visualViewport
@@ -670,6 +671,23 @@ onBeforeUnmount(() => {
       </defs>
     </svg>
     <div ref="host" class="absolute inset-0 z-0" aria-label="Location map" />
+    <Teleport v-if="popupHost" :to="popupHost">
+      <IconButton type="button" variant="standard" ariaLabel="Close popup" class="absolute right-1 top-1 size-9" @click.stop="map?.closePopup()">
+        <Icon name="close" />
+      </IconButton>
+    </Teleport>
+    <Toolbar v-if="!mobile" orientation="vertical" class="absolute bottom-3 left-3 z-10" v-bind="{ 'aria-label': 'Zoom' }">
+      <ToolbarButton as-child :disabled="!canZoomIn">
+        <IconButton type="button" variant="standard" ariaLabel="Zoom in" @click="map?.zoomIn($event.shiftKey ? 3 : 1)">
+          <Icon name="add" />
+        </IconButton>
+      </ToolbarButton>
+      <ToolbarButton as-child :disabled="!canZoomOut">
+        <IconButton type="button" variant="standard" ariaLabel="Zoom out" @click="map?.zoomOut($event.shiftKey ? 3 : 1)">
+          <Icon name="subtract" />
+        </IconButton>
+      </ToolbarButton>
+    </Toolbar>
     <div ref="toolbar" class="map-toolbar absolute inset-x-0 top-0 z-[498] lg:z-[500] px-5 py-5 text-on-surface sm:px-7 sm:py-6">
       <div class="map-atmosphere pointer-events-none absolute inset-x-0 -bottom-16 top-0" aria-hidden="true">
         <div />
@@ -753,33 +771,18 @@ onBeforeUnmount(() => {
           </div>
           <MapSearch class="pointer-events-auto" :items="searchItems" :loading="profileLoading" @focusin="mobile && (legendOpen = false)" />
         </div>
-        <Card ref="legendCard" variant="filled" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 overflow-visible bg-transparent p-0 lg:w-64 lg:flex-none">
-          <CollapsibleRoot v-model:open="legendOpen" class="flex gap-2">
-            <CollapsibleTrigger
-              class="map-legend-trigger map-drawer-trigger group flex min-w-0 flex-1 items-center justify-center gap-1 px-2 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary lg:justify-between lg:gap-2 lg:px-4"
-            >
-              <span class="flex items-center gap-2"
-                ><span v-if="!mobile" aria-hidden="true" class="inline-flex text-primary"><Icon name="map-2" size="lg" /></span>{{ mobile ? 'Legenda' : 'Legend' }}</span
-              >
-              <span aria-hidden="true" class="inline-flex transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-data-[state=open]:rotate-180 motion-reduce:transition-none">
-                <Icon name="arrow-up-s" />
-              </span>
+        <div class="relative z-[500] flex min-w-0 flex-1 gap-2 lg:w-64 lg:flex-none" :inert="layersOpen">
+          <CollapsibleRoot ref="legendRoot" v-model:open="legendOpen" class="min-w-0 flex-1">
+            <CollapsibleTrigger as-child>
+              <Button type="button" :variant="legendOpen ? 'tonal' : 'elevated'" class="relative z-10 w-full min-w-0 gap-1 px-2 lg:justify-between lg:px-4">
+                <template v-if="!mobile" #leading><Icon name="map-2" /></template>
+                {{ mobile ? 'Legenda' : 'Legend' }}
+                <template #trailing><Icon :name="legendOpen ? 'arrow-down-s' : 'arrow-up-s'" /></template>
+              </Button>
             </CollapsibleTrigger>
-            <Button
-              v-if="mobile"
-              ref="profileTrigger"
-              type="button"
-              :variant="profileOpen ? 'tonal' : 'elevated'"
-              class="relative z-10 min-w-0 flex-1 gap-1 whitespace-nowrap px-2 shadow-md"
-              v-bind="{ 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
-              @click="toggleProfile"
-            >
-              Profil desa
-              <template #trailing><Icon :name="profileOpen ? 'arrow-down-s' : 'arrow-up-s'" /></template>
-            </Button>
             <CollapsibleContent class="legend-content map-drawer">
               <div class="map-drawer-surface">
-                <div class="legend-items space-y-2 overflow-y-auto overscroll-contain border-b border-outline-variant/50 px-3 py-2 text-xs">
+                <div class="legend-items space-y-2 overflow-y-auto overscroll-contain px-3 py-2 text-xs">
                   <section v-for="layer in visibleLegends" :key="layer.id">
                     <h2 v-if="layer.entries.length > 1" class="font-medium">{{ layer.label }}</h2>
                     <ul class="mt-1 space-y-1">
@@ -818,7 +821,19 @@ onBeforeUnmount(() => {
               </div>
             </CollapsibleContent>
           </CollapsibleRoot>
-        </Card>
+          <Button
+            v-if="mobile"
+            ref="profileTrigger"
+            type="button"
+            :variant="profileOpen ? 'tonal' : 'elevated'"
+            class="relative z-10 min-w-0 flex-1 gap-1 whitespace-nowrap px-2"
+            v-bind="{ 'aria-expanded': profileOpen, 'aria-controls': profileOpen ? 'kalongan-profile' : undefined }"
+            @click="toggleProfile"
+          >
+            Profil desa
+            <template #trailing><Icon :name="profileOpen ? 'arrow-down-s' : 'arrow-up-s'" /></template>
+          </Button>
+        </div>
         <div ref="layersAnchor" class="map-layers map-control-square relative z-[500] shrink-0">
           <div class="map-layers-surface pointer-events-none absolute bottom-0 right-0 overflow-hidden" :class="{ 'is-open': layersOpen }">
             <Transition name="map-layers-content">
@@ -948,8 +963,7 @@ onBeforeUnmount(() => {
   min-width: var(--map-control-size);
   height: var(--map-control-size);
 }
-.map-location-trigger,
-.map-legend-trigger {
+.map-location-trigger {
   min-height: var(--map-control-size);
 }
 .map-secondary-controls {
@@ -1006,7 +1020,7 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 .legend-items {
-  max-height: min(26rem, 42svh, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 8rem));
+  max-height: min(26rem, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 11rem));
 }
 @media (min-width: theme(--breakpoint-lg)) {
   .location-map {
@@ -1022,8 +1036,16 @@ onBeforeUnmount(() => {
     max-height: min(26rem, calc(100svh - var(--map-controls-bottom) - env(safe-area-inset-top, 0px) - 14rem));
   }
 }
-.legend-content {
-  overflow: hidden;
+@media (max-width: 1023px) {
+  .map-controls:has(.legend-content:not([hidden])) :is(.map-search, .map-location-trigger) {
+    visibility: hidden;
+  }
+  .legend-content {
+    --map-drawer-overlap: 0px;
+    bottom: calc(100% + 0.5rem);
+    max-width: 16rem;
+    border-radius: 1.25rem;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .legend-content {
@@ -1132,8 +1154,8 @@ onBeforeUnmount(() => {
 .location-popup .leaflet-popup-content {
   margin: 1rem;
 }
-.location-popup a.leaflet-popup-close-button {
-  color: var(--md-sys-color-on-surface);
+.location-popup:not(.gis-popup) h2 {
+  padding-right: 2rem;
 }
 .gis-popup .leaflet-popup-content-wrapper {
   @apply rounded-2xl bg-surface-container;
@@ -1154,9 +1176,6 @@ onBeforeUnmount(() => {
 }
 .gis-popup-title {
   @apply px-4 py-3 pr-14 text-base font-semibold;
-}
-.gis-popup a.leaflet-popup-close-button {
-  @apply right-1 top-1 grid size-9 place-items-center rounded-full text-xl leading-none hover:bg-on-surface/[8%] focus-visible:outline focus-visible:outline-primary;
 }
 .gis-popup-body {
   @apply border-t border-outline-variant/50 px-4 pb-3;
@@ -1209,11 +1228,6 @@ onBeforeUnmount(() => {
 .map-drawer-trigger {
   @apply relative z-10 rounded-full bg-surface-container-highest text-base font-normal text-on-surface shadow-md;
 }
-@media (max-width: 1023px) {
-  .map-legend-trigger {
-    @apply text-sm font-medium;
-  }
-}
 .map-drawer {
   @apply absolute inset-x-0 overflow-hidden bg-surface-container-low text-on-surface shadow-lg;
   bottom: var(--map-drawer-overlap);
@@ -1221,9 +1235,6 @@ onBeforeUnmount(() => {
 }
 .map-drawer-surface {
   padding: 0.375rem 0.375rem calc(var(--map-drawer-overlap) + 0.375rem);
-}
-.map-drawer .legend-items {
-  border-bottom: 0;
 }
 .map-drawer-leave-active,
 .map-drawer[data-state='closed'] {
