@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, DialogContent, DialogDescription, DialogRoot, DialogTitle, DialogTrigger } from 'reka-ui'
+import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, DialogContent, DialogRoot, DialogTitle, DialogTrigger } from 'reka-ui'
 import { Button, Card, IconButton, Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@southneuhof/loom-m3-vue'
 import { Icon, useCollection } from '@southneuhof/loom'
 import { breakpointsTailwind, onClickOutside, useBreakpoints, useEventListener, usePermission, useSupported } from '@vueuse/core'
@@ -423,6 +423,7 @@ function mapGisLegend(layer: (typeof gisLayers)[number]): ReturnType<typeof gisL
   if (overlay?.kind === 'tiles') return overlay.data.metadata.legend
   return isGisTileDataset(layer.code) ? [] : gisLegend(layer.id)
 }
+const visibleLegends = computed(() => gisLayers.filter((layer) => gis.selected.value.includes(layer.id)).map((layer) => ({ ...layer, entries: mapGisLegend(layer) })))
 watch([gis.selected, gis.datasets], renderGis)
 watch([profileOpen, profileBoundary], ([open, boundary]) => {
   profileHighlight?.remove()
@@ -739,12 +740,10 @@ onBeforeUnmount(() => {
             <CollapsibleContent class="legend-content map-drawer">
               <div class="map-drawer-surface">
                 <div class="legend-items space-y-2 overflow-y-auto overscroll-contain border-b border-outline-variant/50 px-3 py-2 text-xs">
-                  <section v-for="layer in gisLayers.filter((item) => gis.selected.value.includes(item.id))" :key="layer.id">
-                    <h2 class="font-medium">{{ layer.label }}</h2>
-                    <p v-if="layer.id === 'estimasi-penduduk'" class="mt-1">Estimasi berdasarkan luas permukiman.</p>
-                    <p v-if="layer.id === 'risiko-longsor'" class="mt-1">Wilayah tanpa warna belum tercakup. Abu-abu berarti kelas risiko belum tersedia.</p>
+                  <section v-for="layer in visibleLegends" :key="layer.id">
+                    <h2 v-if="layer.entries.length > 1" class="font-medium">{{ layer.label }}</h2>
                     <ul class="mt-1 space-y-1">
-                      <li v-for="entry in mapGisLegend(layer)" :key="entry.label" class="flex items-center gap-2">
+                      <li v-for="entry in layer.entries" :key="entry.label" class="flex items-center gap-2">
                         <span
                           v-if="entry.symbol === 'point'"
                           aria-hidden="true"
@@ -783,8 +782,12 @@ onBeforeUnmount(() => {
         <div ref="layersAnchor" class="map-layers map-control-square relative z-[500] shrink-0">
           <div class="map-layers-surface pointer-events-none absolute bottom-0 right-0 overflow-hidden" :class="{ 'is-open': layersOpen }">
             <Transition name="map-layers-content">
-              <DialogContent v-if="layersOpen" class="map-layers-panel absolute bottom-0 right-0 flex flex-col text-on-surface outline-none" @escape-key-down.prevent="closeLayers">
-                <DialogDescription class="sr-only">Pilih lapisan yang ingin ditampilkan pada peta.</DialogDescription>
+              <DialogContent
+                v-if="layersOpen"
+                v-bind="{ 'aria-describedby': undefined }"
+                class="map-layers-panel absolute bottom-0 right-0 flex flex-col text-on-surface outline-none"
+                @escape-key-down.prevent="closeLayers"
+              >
                 <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
                   <GisLayerPicker
                     :available="gis.available.value"

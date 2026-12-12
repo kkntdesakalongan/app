@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import { DialogClose, DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { RouterLink } from 'vue-router'
 import { Button } from '@southneuhof/loom-m3-vue'
 import { useTemplateRef } from 'vue'
@@ -16,14 +16,13 @@ const welcomeCopy = useTemplateRef<HTMLDivElement>('welcomeCopy')
       <DialogOverlay class="map-welcome-scrim fixed inset-0 z-[1000] bg-black/[64%]" />
       <DialogContent
         class="map-welcome fixed inset-0 z-[1000] m-auto h-fit w-full max-w-xl overflow-y-auto text-center text-white outline-none"
-        v-bind="{ 'aria-modal': 'true', lang: 'id' }"
+        v-bind="{ 'aria-modal': 'true', 'aria-describedby': undefined, lang: 'id' }"
         @open-auto-focus.prevent="welcomeCopy?.focus({ preventScroll: true })"
         @close-auto-focus.prevent="emit('closed')"
       >
         <img :src="logo" alt="" width="128" height="128" class="map-welcome-logo mx-auto brightness-0 invert" />
         <div ref="welcomeCopy" tabindex="-1" class="map-welcome-copy outline-none">
-          <DialogTitle class="mb-2 mt-6 text-4xl font-semibold tracking-tight sm:text-5xl">Kalongan WebGIS</DialogTitle>
-          <DialogDescription class="text-base leading-relaxed">Informasi wilayah dan risiko bencana di Desa Kalongan.</DialogDescription>
+          <DialogTitle class="mt-6 text-4xl font-semibold tracking-tight sm:text-5xl">Kalongan WebGIS</DialogTitle>
         </div>
         <div class="mt-6 flex flex-wrap justify-center gap-2">
           <RouterLink :to="{ name: 'create-report' }" custom v-slot="{ href, navigate }">

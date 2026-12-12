@@ -26,7 +26,7 @@ upload metadata. Seeds insert missing records and preserve uploaded data.
 | bahaya | Bahaya (arsip) |
 | bahaya-longsor | Bahaya Longsor |
 | kapasitas | Kapasitas Dusun |
-| risiko-longsor | Risiko Longsor (parsial) |
+| risiko-longsor | Risiko Longsor |
 | keterpaparan | Penggunaan Lahan, Estimasi Penduduk |
 | area-longsor | Area Longsor |
 | area-terdampak | Area Terdampak |

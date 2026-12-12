@@ -14,9 +14,9 @@ export const reportFields = {
   categoryId: {
     renderer: 'select',
     label: 'Kategori Laporan',
-    props: { placeholder: 'Pilih kategori laporan', resource: 'report-categories', load: api.collection('/public/report-categories'), pick: 'id', view: 'name' },
+    props: { placeholder: 'Pilih', resource: 'report-categories', load: api.collection('/public/report-categories'), pick: 'id', view: 'name' },
   },
-  image: { renderer: 'image', props: { mode: 'file', maxSize: 5, accept: ['image/png', 'image/jpeg', 'image/webp'] } },
+  image: { renderer: 'image', props: { mode: 'file', maxSize: 5, disableInformation: true, helperMessage: 'Maks. 5 MB', accept: ['image/png', 'image/jpeg', 'image/webp'] } },
   location: {
     renderer: 'location',
     label: 'Lokasi',

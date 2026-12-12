@@ -165,7 +165,7 @@ watch(expanded, () => {
           </header>
           <div class="relative" aria-live="polite">
             <div class="px-4 pb-4 pt-1">
-              <p v-if="!selected" class="mt-2 text-sm leading-relaxed">Kalongan adalah desa di Kecamatan Ungaran Timur, Kabupaten Semarang.</p>
+              <p v-if="!selected" class="mt-2 text-sm leading-relaxed">Kecamatan Ungaran Timur, Kabupaten Semarang</p>
               <dl v-if="stats.some(({ value }) => value !== undefined)" class="mt-3 grid grid-cols-2 gap-3">
                 <div v-for="{ label, value, unit } in stats.filter(({ value }) => value !== undefined)" :key="label">
                   <dt class="text-xs text-on-surface-variant">{{ label }}</dt>
@@ -193,7 +193,7 @@ watch(expanded, () => {
                 <Button type="button" variant="text" @click="emit('retry')">Coba lagi</Button>
               </div>
               <section v-if="!selected && dusun.length" class="mt-5">
-                <h3 class="mb-2 text-sm font-semibold">Jelajahi dusun</h3>
+                <h3 class="mb-2 text-sm font-semibold">Dusun</h3>
                 <ul class="grid grid-cols-2 gap-x-1">
                   <li v-for="name in dusun" :key="name">
                     <Button variant="text" type="button" class="w-full justify-start rounded-lg px-2 text-left text-sm capitalize" @click="emit('select', name)">
@@ -207,10 +207,10 @@ watch(expanded, () => {
                 <ul v-if="fruits.length" class="mt-2 flex flex-wrap gap-1.5">
                   <li v-for="fruit in fruits" :key="fruit" class="rounded-full bg-surface-container-high px-2.5 py-1 text-sm capitalize">{{ fruit }}</li>
                 </ul>
-                <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat dalam data Progeo.</p>
+                <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat.</p>
               </section>
               <section v-if="selected" class="mt-5">
-                <h3 class="text-sm font-semibold">Fasilitas kesehatan terpetakan</h3>
+                <h3 class="text-sm font-semibold">Fasilitas kesehatan</h3>
                 <ul v-if="facilities.length" class="mt-1">
                   <li v-for="facility in facilities" :key="facility.name">
                     <Button variant="text" type="button" class="h-auto min-h-10 w-full justify-start rounded-lg px-2 py-2 text-left text-sm" @click="emit('facility', facility)">
@@ -221,7 +221,7 @@ watch(expanded, () => {
                     </Button>
                   </li>
                 </ul>
-                <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum ada fasilitas terpetakan di batas dusun ini.</p>
+                <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum ada data.</p>
               </section>
             </div>
           </div>

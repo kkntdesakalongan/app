@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { activeNavigationEntry, visibleNavigation } from '@/manifest'
 import { allowsPermission } from '@/framework/adapters/bundle'
-import { Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
+import { Button, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
 import { Icon } from '@southneuhof/loom'
 import ProfileSegment from './layouts/ProfileSegment.vue'
 import Wordmark from '@/assets/corporate/common/Wordmark.vue'
@@ -51,17 +51,16 @@ onBeforeUnmount(async () => {
           <div class="navigation-label moving-navigation-label" aria-hidden="true">
             <Icon :name="currentIcon" class="shrink-0 text-on-surface-variant" /><span>{{ currentLabel }}</span>
           </div>
-          <DialogContent variant="fullscreen" :teleport="false" :restore-focus-on-close="false" data-slot="mobile-navigation-content" as-child>
+          <DialogContent variant="fullscreen" v-bind="{ 'aria-describedby': undefined }" :teleport="false" :restore-focus-on-close="false" data-slot="mobile-navigation-content" as-child>
             <div class="navigation-content">
               <div class="window-body">
                 <DialogTitle class="sr-only">Menu</DialogTitle>
-                <DialogDescription class="sr-only">Menu links</DialogDescription>
                 <div class="flex items-center border-b border-outline-variant px-6 pb-4 pt-6">
                   <Wordmark class="text-2xl" />
                 </div>
                 <nav aria-label="Mobile navigation" class="menu-list space-y-5 px-3 py-4">
                   <section v-for="module in navigation" :key="module.name">
-                    <h3 class="mb-2 flex items-center gap-2 px-3 text-xs font-medium text-on-surface-variant">
+                    <h3 v-if="module.kind === 'module'" class="mb-2 flex items-center gap-2 px-3 text-xs font-medium text-on-surface-variant">
                       <span aria-hidden="true" class="inline-flex"><Icon :name="module.icon" size="sm" /></span>{{ module.title }}
                     </h3>
                     <template v-for="entry in module.routes" :key="entry.name">

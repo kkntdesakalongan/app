@@ -10,7 +10,6 @@ const location = ref<Coordinate | null | undefined>(null)
 <template>
   <div class="flex flex-col gap-2">
     <PageHeader title="Pratinjau peta" />
-    <p>Cari lokasi, klik peta, atau geser penanda untuk memilih koordinat.</p>
     <LocationInput v-model="location" label="Lokasi" map-provider="openstreetmap" :operations="locationOperations" />
   </div>
 </template>

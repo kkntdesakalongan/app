@@ -39,7 +39,6 @@ const form = defineForm({
       <h1 ref="successHeading" tabindex="-1" class="text-2xl font-semibold tracking-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
         Laporan terkirim
       </h1>
-      <p class="text-on-surface-variant">Laporan Anda berhasil disimpan.</p>
       <div class="intake-dock">
         <div class="intake-blur" aria-hidden="true">
           <div />

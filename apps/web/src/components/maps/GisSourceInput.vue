@@ -43,14 +43,9 @@ async function transform(file: File, context: { signal: AbortSignal }) {
 <template>
   <div class="flex flex-col gap-3">
     <FileInput v-model="model" mode="file" v-bind="$attrs" :accept="formats" :max-size="25" :transform="transform" />
-    <p v-if="tiled" class="text-sm text-on-surface-variant">Pilih arsip PMTiles yang telah disiapkan. Periksa pratinjau sebelum menyimpan.</p>
-    <p v-else class="text-sm text-on-surface-variant">
-      Konversi berlangsung di perangkat ini. Hanya hasil konversi yang disimpan.
-      {{ code === evacuationCode ? 'Periksa posisi rute serta titik TES dan TEA sebelum menyimpan.' : 'Periksa posisi fitur sebelum menyimpan.' }}
-    </p>
-    <template v-if="preview"
-      ><p class="text-sm">{{ featureCount?.toLocaleString('id-ID') }} {{ tiled ? 'fitur sumber' : 'fitur' }} siap disimpan.</p>
-      <GisPreview :overlay="preview" :code="code"
-    /></template>
+    <template v-if="preview">
+      <p class="text-sm">{{ featureCount?.toLocaleString('id-ID') }} {{ tiled ? 'fitur sumber' : 'fitur' }}</p>
+      <GisPreview :overlay="preview" :code="code" />
+    </template>
   </div>
 </template>

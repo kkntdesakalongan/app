@@ -63,7 +63,7 @@ const intersectionDataset = { code: "intersection", name: "Interseksi" } as cons
 const tileDatasets = [
   intersectionDataset,
   { code: "bahaya-longsor", name: "Bahaya Longsor" },
-  { code: "risiko-longsor", name: "Risiko Longsor (parsial)" },
+  { code: "risiko-longsor", name: "Risiko Longsor" },
 ] as const;
 
 export type GisTileCode = (typeof tileDatasets)[number]["code"];

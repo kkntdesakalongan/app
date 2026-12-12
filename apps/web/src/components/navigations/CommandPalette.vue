@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { visibleNavigation, type NavigationIcon } from '@/manifest'
 import { allowsPermission } from '@/framework/adapters/bundle'
 import { Icon } from '@southneuhof/loom'
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
+import { Dialog, DialogContent, DialogTitle, DialogTrigger, IconButton } from '@southneuhof/loom-m3-vue'
 
 type PaletteRoute = {
   name: string
@@ -35,7 +35,7 @@ const routes = computed<PaletteRoute[]>(() => {
   for (const module of visibleNavigation(allowsPermission)) {
     for (const entry of module.routes) {
       if ('separator' in entry) continue
-      entries.push({ ...entry, aliases: [routeCode(entry.to, entry.name), ...(entry.aliases ?? [])], moduleTitle: module.title })
+      entries.push({ ...entry, aliases: [routeCode(entry.to, entry.name), ...(entry.aliases ?? [])], moduleTitle: module.kind === 'module' ? module.title : '' })
     }
   }
   return entries
@@ -113,9 +113,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
       </IconButton>
     </DialogTrigger>
 
-    <DialogContent class="max-w-2xl p-0">
+    <DialogContent v-bind="{ 'aria-describedby': undefined }" class="max-w-2xl p-0">
       <DialogTitle class="sr-only">Navigate to a page</DialogTitle>
-      <DialogDescription class="sr-only">Search the pages available in the navigation menu.</DialogDescription>
 
       <div class="flex items-center gap-3 border-b border-outline-variant px-4">
         <Icon name="search" size="lg" class="shrink-0 text-primary" />
@@ -131,7 +130,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
           class="min-h-14 min-w-0 flex-1 bg-transparent text-base text-on-surface outline-hidden placeholder:text-on-surface-variant"
           @keydown="onInputKeydown"
         />
-        <kbd class="hidden shrink-0 rounded-md bg-surface-container-highest px-2 py-1 text-xs font-medium text-on-surface-variant sm:inline">Esc</kbd>
       </div>
 
       <div
@@ -143,14 +141,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
         data-slot="menu-viewport"
       >
         <template v-for="(entry, index) in filteredRoutes" :key="entry.name">
-          <p v-if="index === 0 || filteredRoutes[index - 1]?.moduleTitle !== entry.moduleTitle" data-slot="menu-label">
+          <p v-if="entry.moduleTitle && filteredRoutes[index - 1]?.moduleTitle !== entry.moduleTitle" data-slot="menu-label">
             {{ entry.moduleTitle }}
           </p>
           <button
             :id="optionId(entry)"
             type="button"
             role="option"
-            :aria-label="`${entry.title} — ${entry.moduleTitle}`"
+            :aria-label="entry.moduleTitle ? `${entry.title} — ${entry.moduleTitle}` : entry.title"
             :aria-selected="selectedIndex === index"
             :data-highlighted="selectedIndex === index ? '' : undefined"
             class="text-left"
@@ -162,22 +160,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
               <Icon :name="entry.icon" size="xl" />
             </span>
             <span class="min-w-0 flex-1 truncate">{{ entry.title }}</span>
-            <span class="max-w-[35%] truncate text-xs text-on-surface-variant">{{ entry.moduleTitle }}</span>
           </button>
         </template>
       </div>
       <div v-else class="flex min-h-32 items-center justify-center px-6 text-center text-sm text-on-surface-variant">No navigation results</div>
 
-      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-outline-variant px-4 py-3 text-xs text-on-surface-variant">
-        <span>Navigate to a page</span>
-        <span class="flex flex-wrap items-center gap-2">
-          <span
-            ><kbd class="rounded-md bg-surface-container-highest px-1.5 py-0.5 font-medium">↑</kbd
-            ><kbd class="ml-1 rounded-md bg-surface-container-highest px-1.5 py-0.5 font-medium">↓</kbd> Select</span
-          >
-          <span><kbd class="rounded-md bg-surface-container-highest px-1.5 py-0.5 font-medium">Enter</kbd> Open</span>
-          <span><kbd class="rounded-md bg-surface-container-highest px-1.5 py-0.5 font-medium">Esc</kbd> Close</span>
-        </span>
+      <div class="flex flex-wrap items-center gap-2 border-t border-outline-variant px-4 py-3 text-xs text-on-surface-variant">
+        <span
+          ><kbd class="rounded-md bg-surface-container-highest px-1.5 py-0.5 font-medium">↑</kbd
+          ><kbd class="ml-1 rounded-md bg-surface-container-highest px-1.5 py-0.5 font-medium">↓</kbd> Select</span
+        >
+        <span><kbd class="rounded-md bg-surface-container-highest px-1.5 py-0.5 font-medium">Enter</kbd> Open</span>
+        <span><kbd class="rounded-md bg-surface-container-highest px-1.5 py-0.5 font-medium">Esc</kbd> Close</span>
       </div>
     </DialogContent>
   </Dialog>
