@@ -3,7 +3,7 @@ import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, DialogContent,
 import { Button, Card, IconButton, Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@southneuhof/loom-m3-vue'
 import { Icon, useCollection } from '@southneuhof/loom'
 import { breakpointsTailwind, onClickOutside, useBreakpoints, useEventListener, usePermission, useSupported } from '@vueuse/core'
-import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, useId, watch, watchEffect } from 'vue'
 import { motion, useReducedMotion, type $Transition } from 'motion-v'
 import * as L from 'leaflet'
 import type { Feature } from 'geojson'
@@ -13,7 +13,7 @@ import { api } from '@/framework/api'
 import { evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
 import GisLayerPicker from './GisLayerPicker.vue'
 import KalonganProfile from './KalonganProfile.vue'
-import { containsFacility, dusunName } from './kalonganProfile'
+import { containsPosition, dusunName } from './kalonganProfile'
 import MapSearch, { type MapSearchItem } from './MapSearch.vue'
 import { gisLayers, useGisLayers } from './useGisLayers'
 import { GisRasterTiles } from './gisRasterTiles'
@@ -44,18 +44,24 @@ const attribution = ref<HTMLElement>()
 const keyboardOffset = ref(0)
 const pinSearch = shallowRef<MapSearchItem[]>([])
 const stationSearch = shallowRef<MapSearchItem[]>([])
-const gisSearch = shallowRef<MapSearchItem[]>([])
 const searchItems = computed(() => [
-  ...gisSearch.value,
-  ...profileNames.value
-    .filter((name) => profileOpen.value && !gisSearch.value.some((item) => item.id === `gis:${name}`))
-    .map((name): MapSearchItem => ({
-      id: `gis:${name}`,
-      title: name,
-      detail: 'Dusun',
-      icon: 'community',
-      select: () => selectProfileDusun(name),
-    })),
+  ...Array.from(profileAreas.value, ([name, feature]): MapSearchItem => ({
+    id: `gis:${name}`,
+    title: name,
+    detail: 'Dusun',
+    keywords: `${feature.properties?.RW ?? ''} ${feature.properties?.BUAH ?? ''}`,
+    icon: 'community',
+    select: () => {
+      if (dusunName(feature)) {
+        selectProfileDusun(name)
+        if (profileOpen.value) return
+      }
+      const bounds = L.geoJSON(feature).getBounds()
+      focusBounds(bounds, 17)
+      showProfilePopup(bounds.getCenter(), progeoPopup('dusun-demografi', feature))
+    },
+  })),
+  ...placeGroups.value.flatMap(({ items }) => items),
   ...pinSearch.value,
   ...stationSearch.value,
   ...gisLayers
@@ -72,54 +78,88 @@ const profileOpen = ref(false)
 const profileTrigger = ref<InstanceType<typeof IconButton | typeof Button>>()
 const profile = ref<InstanceType<typeof KalonganProfile>>()
 const profileDusun = ref<string>()
-const profileLoading = ref(false)
-const profileFailed = ref(false)
-const profileCodes = ['dusun-demografi', 'dusun-komoditas', 'posyandu', 'puskesmas'] as const
+const placeCodes = ['posyandu', 'puskesmas', 'fasilitas-pendidikan', 'jalur-evakuasi'] as const
+type PlaceCode = (typeof placeCodes)[number]
+const profileCodes = ['dusun-demografi', 'dusun-komoditas', ...placeCodes] as const
+const availableProfileCodes = computed(() => profileCodes.filter((code) => gis.available.value.includes(code)))
+const profileLoading = computed(() => gis.loading.value || availableProfileCodes.value.some((code) => gis.loadingCodes.value.includes(code)))
+const profileFailed = computed(() => !profileLoading.value && availableProfileCodes.value.some((code) => !gis.datasets[code]))
 function profileFeatures(code: (typeof profileCodes)[number]): Feature[] {
-  const overlay = gis.datasets.value[code]
+  const overlay = gis.datasets[code]
   return overlay?.kind === 'geojson' ? overlay.data.features : []
 }
+const profileAreas = computed(() => {
+  const areas = new Map<string, Feature>()
+  for (const feature of profileFeatures('dusun-komoditas')) areas.set(feature.properties?.['NAMA DUSUN'], feature)
+  for (const feature of profileFeatures('dusun-demografi')) {
+    const name = feature.properties?.['NAMA DUSUN']
+    const commodity = areas.get(name)
+    areas.set(name, commodity && commodity.properties?.Id === feature.properties?.Id ? { ...feature, properties: { ...commodity.properties, ...feature.properties } } : feature)
+  }
+  return areas
+})
 const profileNames = computed(() =>
-  profileFeatures('dusun-demografi')
+  Array.from(profileAreas.value.values())
     .flatMap((feature) => dusunName(feature) ?? [])
     .sort((a, b) => a.localeCompare(b, 'id'))
 )
-const profileCommodity = computed(() => profileFeatures('dusun-komoditas').find((feature) => profileDusun.value && dusunName(feature) === profileDusun.value))
-const profileBoundary = computed(() => {
-  if (!profileDusun.value) return undefined
-  return profileFeatures('dusun-demografi').find((feature) => dusunName(feature) === profileDusun.value) ?? (mobile.value ? profileCommodity.value : undefined)
-})
+const profileBoundary = computed(() => (profileDusun.value ? profileAreas.value.get(profileDusun.value) : undefined))
 const profileFields = computed(() => {
-  const properties = profileBoundary.value?.properties
-  if (!mobile.value || !properties) return []
-  if (gis.selected.value.includes('dusun-demografi')) {
-    const fields = { ...properties }
-    delete fields.Id
-    for (const field of ['KK', 'PENDUDUK']) if (profileNumber(field)) delete fields[field]
-    return progeoFields(fields)
-  }
-  return properties.RW ? progeoFields({ RW: properties.RW }) : []
+  const fields = { ...profileBoundary.value?.properties }
+  delete fields.Id
+  delete fields.BUAH
+  for (const field of ['KK', 'PENDUDUK']) if (profileNumber(field)) delete fields[field]
+  return progeoFields(fields)
 })
-const profileFacilities = computed(() =>
-  (['posyandu', 'puskesmas'] as const).flatMap((code) =>
-    profileFeatures(code).flatMap((feature) => {
-      const name = feature.properties?.Nama
-      return typeof name === 'string' && (!profileDusun.value || (profileBoundary.value && containsFacility(profileBoundary.value, feature))) ? [{ code, name, feature }] : []
+interface ProfilePlace extends MapSearchItem {
+  position: L.LatLng
+}
+function namedPlaces(code: PlaceCode) {
+  const places = new Map<string, ProfilePlace>()
+  for (const feature of profileFeatures(code)) {
+    const title = feature.properties?.Nama ?? feature.properties?.name
+    if (!title || (code === 'jalur-evakuasi' && feature.geometry.type !== 'Point')) continue
+    const point = code === 'jalur-evakuasi' ? evacuationStyle(feature) : gisLegend(code)[0]
+    const detail = code === 'fasilitas-pendidikan' ? 'Fasilitas pendidikan' : (point?.label ?? '')
+    const position = L.geoJSON(feature).getBounds().getCenter()
+    places.set(title, {
+      id: `gis:${code}:${title}`,
+      title,
+      detail,
+      keywords: feature.properties?.Dusun,
+      icon: point?.symbol === 'point' ? point.icon : 'school',
+      position,
+      select: () => {
+        if (!map) return
+        map.setView(position, Math.max(16, map.getZoom()), { animate: false })
+        const popup = isProgeoDataset(code)
+          ? progeoPopup(code, feature)
+          : gisFeaturePopup(title, [code === 'fasilitas-pendidikan' ? ['Kelas kerentanan', feature.properties?.vulnerabilityClass] : ['Jenis', detail]])
+        showProfilePopup(position, popup)
+      },
     })
-  )
-)
+  }
+  return [...places.values()]
+}
+const healthFacilities = computed(() => [...namedPlaces('posyandu'), ...namedPlaces('puskesmas')])
+const placeGroups = computed(() => [
+  { title: 'Fasilitas kesehatan', items: healthFacilities.value },
+  { title: 'Fasilitas pendidikan', items: namedPlaces('fasilitas-pendidikan') },
+  { title: 'Titik evakuasi', items: namedPlaces('jalur-evakuasi') },
+])
+const profileGroups = computed(() => {
+  const boundary = profileBoundary.value
+  if (!boundary) return []
+  return placeGroups.value.map(({ title, items }) => ({ title, items: items.filter(({ position }) => containsPosition(boundary, [position.lng, position.lat])) })).filter(({ items }) => items.length)
+})
 function profileNumber(field: string) {
   const value = profileBoundary.value?.properties?.[field]
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined
 }
-async function loadProfile() {
-  if (profileLoading.value) return
-  profileLoading.value = true
-  profileFailed.value = false
-  const results = await Promise.allSettled(profileCodes.filter((code) => gis.available.value.includes(code)).map(gis.load))
-  profileFailed.value = results.some((result) => result.status === 'rejected')
-  profileLoading.value = false
+function loadProfile() {
+  return Promise.allSettled(availableProfileCodes.value.map(gis.load))
 }
+watch(availableProfileCodes, loadProfile)
 function closeProfile() {
   profileOpen.value = false
   const trigger = profileTrigger.value?.$el
@@ -135,9 +175,6 @@ function toggleProfile() {
   profileOpen.value = true
   map?.closePopup()
 }
-watch([profileOpen, gis.available], ([open]) => {
-  if (open) void loadProfile()
-})
 function selectProfileDusun(name: string, source: 'map' | 'search' | 'profile' = 'search') {
   profileDusun.value = name
   if (mobile.value) {
@@ -151,14 +188,11 @@ function selectProfileDusun(name: string, source: 'map' | 'search' | 'profile' =
     focusBounds(bounds, 17)
   }
 }
-async function focusProfileFacility({ code, feature }: (typeof profileFacilities.value)[number]) {
-  if (!gis.selected.value.includes(code)) await toggleGisLayer(code, code)
-  if (feature.geometry?.type !== 'Point') return
-  const [longitude, latitude] = feature.geometry.coordinates
-  const position = L.latLng(latitude, longitude)
-  vectorLayers.get(code)?.eachLayer((layer) => {
-    if (!(layer instanceof L.Marker) || !layer.getLatLng().equals(position)) return
-    focusFeature(layer)
+function showProfilePopup(position: L.LatLng, popup: HTMLElement) {
+  map?.openPopup(popup, position, {
+    className: 'location-popup gis-popup',
+    autoPanPaddingTopLeft: L.point(12, (toolbar.value?.offsetHeight ?? 64) + 24),
+    autoPanPaddingBottomRight: L.point(12, 100),
   })
 }
 const tileError = ref(false)
@@ -266,7 +300,7 @@ watch(locationPermission, syncLocationPermission)
 async function toggleGisLayer(id: string, code: GisDatasetCode) {
   const sequence = ++gisToggleSequence
   await gis.toggle(id, code)
-  const overlay = gis.datasets.value[code]
+  const overlay = gis.datasets[code]
   if (sequence !== gisToggleSequence || !map || !gis.selected.value.includes(id) || overlay?.kind !== 'tiles') return
   const { bounds, header } = overlay.data
   const zoom = map.getBoundsZoom(bounds, false, L.point(48, 48))
@@ -290,7 +324,7 @@ function focusBounds(bounds: L.LatLngBounds, maxZoom: number) {
 async function focusGisLayer(layer: (typeof gisLayers)[number]) {
   if (!gis.selected.value.includes(layer.id)) await toggleGisLayer(layer.id, layer.code)
   if (!gis.selected.value.includes(layer.id)) return
-  const overlay = gis.datasets.value[layer.code]
+  const overlay = gis.datasets[layer.code]
   if (overlay?.kind === 'tiles') {
     focusBounds(overlay.data.bounds, overlay.data.header.maxZoom)
     return
@@ -298,25 +332,18 @@ async function focusGisLayer(layer: (typeof gisLayers)[number]) {
   const bounds = vectorLayers.get(layer.id)?.getBounds()
   if (bounds) focusBounds(bounds, 17)
 }
-function focusFeature(layer: L.Layer) {
+function focusFeature(layer: L.Marker) {
   if (!map?.hasLayer(layer)) return
-  if (layer instanceof L.Marker) {
-    map.setView(layer.getLatLng(), Math.max(16, map.getZoom()), { animate: false })
-    layer.openPopup()
-  } else if (layer instanceof L.Polygon) {
-    const bounds = layer.getBounds()
-    focusBounds(bounds, 17)
-    layer.openPopup(bounds.getCenter())
-  }
+  map.setView(layer.getLatLng(), Math.max(16, map.getZoom()), { animate: false })
+  layer.openPopup()
 }
 function renderGis() {
   if (!gisGroup) return
   gisGroup.clearLayers()
   vectorLayers.clear()
-  const places = new Map<string, MapSearchItem>()
   for (const definition of gisLayers) {
     if (!gis.selected.value.includes(definition.id)) continue
-    const overlay = gis.datasets.value[definition.code]
+    const overlay = gis.datasets[definition.code]
     if (!overlay) continue
     if (overlay.kind === 'tiles') {
       new GisRasterTiles(overlay.data, { pane: 'gis-tiles' })
@@ -331,7 +358,7 @@ function renderGis() {
     const batasDusun = definition.id === 'batas-dusun'
     const boundaryPopup = batasDusun && !gis.selected.value.includes('dusun-demografi')
     const companionCode = code === 'dusun-demografi' ? 'dusun-komoditas' : code === 'dusun-komoditas' ? 'dusun-demografi' : undefined
-    const companion = companionCode && gis.selected.value.includes(companionCode) ? gis.datasets.value[companionCode] : undefined
+    const companion = companionCode && gis.selected.value.includes(companionCode) ? gis.datasets[companionCode] : undefined
     const legend = gisLegend(definition.id)
     const options: L.GeoJSONOptions & L.PathOptions = {
       pane: gisPane(definition.id),
@@ -365,23 +392,6 @@ function renderGis() {
             if (event.originalEvent instanceof KeyboardEvent && event.originalEvent.key !== 'Enter') return
             selectProfileDusun(profileName, 'map')
           })
-        }
-        if (progeo) {
-          const title = name ?? feature.properties?.Nama
-          if (typeof title !== 'string' || !title.trim()) return
-          const point = legend[0]
-          const id = `gis:${typeof name === 'string' ? name : `${code}:${title}`}`
-          const item: MapSearchItem = {
-            id,
-            title,
-            detail: typeof name === 'string' ? 'Dusun' : definition.label,
-            icon: point?.symbol === 'point' ? point.icon : 'community',
-            select: () => {
-              if (profileName) selectProfileDusun(profileName)
-              if (!profileName || !profileOpen.value) focusFeature(featureLayer)
-            },
-          }
-          places.set(id, item)
         }
         if (profileName && mobile.value) return
         featureLayer.bindPopup(
@@ -430,15 +440,13 @@ function renderGis() {
     const vectorLayer = L.geoJSON(overlay.data, options).addTo(gisGroup)
     vectorLayers.set(definition.id, vectorLayer)
   }
-  gisSearch.value = [...places.values()]
 }
 function mapGisLegend(layer: (typeof gisLayers)[number]): ReturnType<typeof gisLegend> {
-  const overlay = gis.datasets.value[layer.code]
+  const overlay = gis.datasets[layer.code]
   if (overlay?.kind === 'tiles') return overlay.data.metadata.legend
   return isGisTileDataset(layer.code) ? [] : gisLegend(layer.id)
 }
 const visibleLegends = computed(() => gisLayers.filter((layer) => gis.selected.value.includes(layer.id)).map((layer) => ({ ...layer, entries: mapGisLegend(layer) })))
-watch([gis.selected, gis.datasets, mobile], renderGis)
 watch([profileOpen, profileBoundary], ([open, boundary]) => {
   profileHighlight?.remove()
   profileHighlight =
@@ -636,6 +644,7 @@ onMounted(() => {
     retryingTiles.value = false
   })
   gisGroup = L.layerGroup().addTo(map)
+  watchEffect(renderGis)
   markers = L.layerGroup().addTo(map)
   ewsLayers = L.layerGroup().addTo(map)
   syncLocationPermission(locationPermission.value)
@@ -707,23 +716,22 @@ onBeforeUnmount(() => {
         :selected="profileDusun"
         :population="profileNumber('PENDUDUK')"
         :households="profileNumber('KK')"
-        :fruits="fruitNames(profileCommodity?.properties?.BUAH)"
+        :fruits="fruitNames(profileBoundary?.properties?.BUAH)"
         :fields="profileFields"
-        :show-photos="mobile && gis.selected.value.includes('dusun-komoditas')"
-        :facilities="profileFacilities"
-        :loading="profileLoading || gis.loading.value"
+        :health-count="healthFacilities.length"
+        :groups="profileGroups"
+        :loading="profileLoading"
         :failed="profileFailed"
         @close="closeProfile"
         @overview="profileDusun = undefined"
         @select="selectProfileDusun($event, 'profile')"
-        @facility="focusProfileFacility"
         @retry="loadProfile"
       />
     </Transition>
     <DialogRoot v-model:open="layersOpen" :modal="false">
       <div class="map-controls absolute flex items-end gap-2" :style="{ '--map-keyboard-offset': `${keyboardOffset}px` }">
         <div ref="secondaryControls" class="map-secondary-controls pointer-events-none absolute inset-x-0 z-[500] grid gap-2 empty:hidden">
-          <div v-if="showLocationAction || mapError || retryingMap" class="map-helpers flex items-center justify-end gap-2" :inert="layersOpen">
+          <div class="map-helpers flex min-h-10 items-center justify-end gap-2 lg:empty:hidden" :inert="layersOpen">
             <div v-if="showLocationAction" class="pointer-events-auto min-w-0 flex-1">
               <Button type="button" variant="filled" class="map-location-trigger w-full min-w-0 px-3" :disabled="locationState === 'locating'" @click="locate">
                 <template #leading><Icon name="crosshair" /></template>
@@ -743,7 +751,7 @@ onBeforeUnmount(() => {
               </TooltipProvider>
             </div>
           </div>
-          <MapSearch class="pointer-events-auto" :items="searchItems" :loading="gis.loading.value" @focusin="mobile && (legendOpen = false)" />
+          <MapSearch class="pointer-events-auto" :items="searchItems" :loading="profileLoading" @focusin="mobile && (legendOpen = false)" />
         </div>
         <Card ref="legendCard" variant="filled" v-bind="{ inert: layersOpen }" class="relative z-[500] min-w-0 flex-1 gap-0 overflow-visible bg-transparent p-0 lg:w-64 lg:flex-none">
           <CollapsibleRoot v-model:open="legendOpen" class="flex gap-2">
@@ -873,9 +881,6 @@ onBeforeUnmount(() => {
   --map-controls-bottom: var(--map-mobile-controls-bottom, calc(var(--mobile-navigation-pill-height, 56px) + env(safe-area-inset-bottom, 0px) + 1.75rem));
   --map-controls-left: max(1rem, env(safe-area-inset-left, 0px));
   --map-controls-right: max(1rem, env(safe-area-inset-right, 0px));
-}
-.location-map:has(.map-helpers) {
-  --map-profile-clearance: 10rem;
 }
 @media (max-width: 1023px) and (max-height: 520px) {
   .location-map:has(.kalongan-profile) {

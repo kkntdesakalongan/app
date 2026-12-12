@@ -17,9 +17,7 @@ function ringContains(ring: Position[], [x, y]: Position) {
   return inside
 }
 
-export function containsFacility(boundary: Feature, facility: Feature) {
-  if (facility.geometry?.type !== 'Point') return false
-  const point = facility.geometry.coordinates
+export function containsPosition(boundary: Feature, point: Position) {
   const geometry = boundary.geometry
   const polygons = geometry?.type === 'MultiPolygon' ? geometry.coordinates : geometry?.type === 'Polygon' ? [geometry.coordinates] : []
   return polygons.some(([outer, ...holes]) => outer && ringContains(outer, point) && !holes.some((hole) => ringContains(hole, point)))

@@ -9,6 +9,7 @@ export type MapSearchItem = {
   id: string
   title: string
   detail: string
+  keywords?: string
   icon: RemixIconName
   select: () => void | Promise<void>
 }
@@ -28,7 +29,7 @@ const results = computed(() => {
   if (!resultText.value) return []
   const terms = resultText.value.split(/\s+/)
   return props.items
-    .map((item) => ({ item, title: item.title.toLocaleLowerCase('id'), text: `${item.title} ${item.detail}`.toLocaleLowerCase('id') }))
+    .map((item) => ({ item, title: item.title.toLocaleLowerCase('id'), text: `${item.title} ${item.detail} ${item.keywords ?? ''}`.toLocaleLowerCase('id') }))
     .filter(({ text }) => terms.every((term) => text.includes(term)))
     .sort((left, right) => Number(right.title.startsWith(resultText.value)) - Number(left.title.startsWith(resultText.value)) || left.item.title.localeCompare(right.item.title, 'id'))
     .slice(0, 16)

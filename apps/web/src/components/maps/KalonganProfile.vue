@@ -3,11 +3,9 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { breakpointsTailwind, useBreakpoints, useElementSize } from '@vueuse/core'
 import { Button, IconButton } from '@southneuhof/loom-m3-vue'
 import { Icon } from '@southneuhof/loom'
-import type { Feature } from 'geojson'
+import type { MapSearchItem } from './MapSearch.vue'
 import { commodityPhotos } from '@/assets/commodities/photos'
 import { formatAttribute } from './progeoPopups'
-
-type Facility = { code: 'posyandu' | 'puskesmas'; name: string; feature: Feature }
 
 const props = defineProps<{
   dusun: string[]
@@ -16,8 +14,8 @@ const props = defineProps<{
   households?: number
   fruits: string[]
   fields: [string, unknown][]
-  showPhotos: boolean
-  facilities: Facility[]
+  healthCount: number
+  groups: { title: string; items: MapSearchItem[] }[]
   loading: boolean
   failed: boolean
 }>()
@@ -25,7 +23,6 @@ const emit = defineEmits<{
   close: []
   overview: []
   select: [name: string]
-  facility: [facility: Facility]
   retry: []
 }>()
 const expanded = ref(false)
@@ -41,6 +38,12 @@ const { height: detailsHeight } = useElementSize(details, undefined, { box: 'bor
 const detailsInert = computed(() => mobile.value && !expanded.value && dragHeight.value === undefined)
 let drag: { id: number; x: number; y: number; height: number; scrollable: boolean } | undefined
 
+function startPointerDrag(event: PointerEvent) {
+  if (event.pointerType === 'touch' || event.button !== 0 || !sheet.value || !(event.currentTarget instanceof HTMLElement)) return
+  event.currentTarget.setPointerCapture(event.pointerId)
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, height: sheet.value.offsetHeight, scrollable: false }
+}
+
 function startDrag(event: TouchEvent) {
   if (!mobile.value || event.touches.length !== 1 || !sheet.value) return
   const touch = event.touches[0]
@@ -48,9 +51,14 @@ function startDrag(event: TouchEvent) {
   drag = { id: touch.identifier, x: touch.clientX, y: touch.clientY, height: sheet.value.offsetHeight, scrollable }
 }
 
-function moveDrag(event: TouchEvent) {
+function dragPoint(event: TouchEvent | PointerEvent) {
+  if ('changedTouches' in event) return Array.from(event.changedTouches).find(({ identifier }) => identifier === drag?.id)
+  if (event.pointerType !== 'touch' && event.pointerId === drag?.id) return event
+}
+
+function moveDrag(event: TouchEvent | PointerEvent) {
   if (!drag) return
-  const touch = Array.from(event.changedTouches).find(({ identifier }) => identifier === drag?.id)
+  const touch = dragPoint(event)
   if (!touch) return
   const distance = drag.y - touch.clientY
   if (dragHeight.value === undefined) {
@@ -64,11 +72,11 @@ function moveDrag(event: TouchEvent) {
   dragHeight.value = drag.height + distance
 }
 
-function finishDrag(event: TouchEvent) {
-  if (!drag || !Array.from(event.changedTouches).some(({ identifier }) => identifier === drag?.id)) return
+function finishDrag(event: TouchEvent | PointerEvent) {
+  if (!drag || !dragPoint(event)) return
   const distance = (dragHeight.value ?? drag.height) - drag.height
   drag = undefined
-  if (event.type === 'touchend' && Math.abs(distance) >= 32) {
+  if ((event.type === 'touchend' || event.type === 'pointerup') && Math.abs(distance) >= 32) {
     if (distance < 0 && !expanded.value) {
       emit('close')
       return
@@ -118,7 +126,7 @@ const stats = computed(() => {
       ]
     : [
         { value: props.dusun.length || undefined, unit: 'dusun' },
-        { value: props.loading || props.failed ? undefined : props.facilities.length, unit: 'fasilitas kesehatan' },
+        { value: props.loading || props.failed ? undefined : props.healthCount, unit: 'fasilitas kesehatan' },
       ]
   return counts.flatMap(({ value, unit }) => (value === undefined ? [] : [{ value: number.format(value), unit }]))
 })
@@ -153,16 +161,25 @@ watch(
     @touchcancel="finishDrag"
     @keydown.esc.prevent="emit('close')"
   >
-    <IconButton
+    <div
+      class="flex h-6 shrink-0 cursor-ns-resize touch-none items-center justify-center lg:hidden"
+      aria-hidden="true"
+      @pointerdown="startPointerDrag"
+      @pointermove="moveDrag"
+      @pointerup="finishDrag"
+      @pointercancel="finishDrag"
+    >
+      <div data-slot="sheet-handle" class="m-0" />
+    </div>
+    <Button
       type="button"
-      variant="standard"
-      class="profile-grip h-6 w-full shrink-0 lg:hidden"
-      :ariaLabel="expanded ? 'Ringkas profil' : 'Perluas profil'"
+      variant="text"
+      class="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-0 focus-visible:inset-x-0 focus-visible:z-10 focus-visible:h-6 focus-visible:bg-surface-container lg:hidden"
       v-bind="{ 'aria-expanded': expanded, 'aria-controls': 'kalongan-profile-content' }"
       @click="expanded = !expanded"
     >
-      <span class="profile-grip-mark" />
-    </IconButton>
+      {{ expanded ? 'Ringkas profil' : 'Perluas profil' }}
+    </Button>
     <Transition name="profile-page" mode="out-in" @before-leave="leaveProfile" @enter="enterProfile" @after-enter="finishProfileSwitch">
       <div :key="selected ?? ''" ref="content" class="profile-page flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain lg:overflow-visible">
         <div ref="summary" class="shrink-0">
@@ -220,7 +237,7 @@ watch(
                 <h3 class="text-sm font-semibold">Komoditas buah</h3>
                 <ul v-if="fruits.length" class="mt-2 flex flex-wrap gap-1.5">
                   <li v-for="fruit in fruits" :key="fruit" class="text-sm capitalize">
-                    <a v-if="showPhotos && commodityPhotos[fruit]" :href="commodityPhotos[fruit].source" target="_blank" :aria-label="`Sumber foto ${fruit}`" class="block w-20">
+                    <a v-if="commodityPhotos[fruit]" :href="commodityPhotos[fruit].source" target="_blank" :aria-label="`Sumber foto ${fruit}`" class="block w-20">
                       <img :src="commodityPhotos[fruit].url" alt="" loading="lazy" class="aspect-[4/3] w-full rounded-lg object-cover" />
                       {{ fruit }}
                     </a>
@@ -229,19 +246,18 @@ watch(
                 </ul>
                 <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat.</p>
               </section>
-              <section v-if="selected" class="mt-5">
-                <h3 class="text-sm font-semibold">Fasilitas kesehatan</h3>
-                <ul v-if="facilities.length" class="mt-1">
-                  <li v-for="facility in facilities" :key="facility.name">
-                    <Button variant="text" type="button" class="h-auto min-h-10 w-full justify-start rounded-lg px-2 py-2 text-left text-sm" @click="emit('facility', facility)">
+              <section v-for="{ title, items } in groups" :key="title" class="mt-5">
+                <h3 class="text-sm font-semibold">{{ title }}</h3>
+                <ul class="mt-1">
+                  <li v-for="item in items" :key="item.id">
+                    <Button variant="text" type="button" class="h-auto min-h-10 w-full justify-start whitespace-normal rounded-lg px-2 py-2 text-left text-sm" @click="item.select()">
                       <template #leading
                         ><span aria-hidden="true"><Icon name="map-pin" /></span
                       ></template>
-                      {{ facility.name }}
+                      {{ item.title }}
                     </Button>
                   </li>
                 </ul>
-                <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum ada data.</p>
               </section>
             </div>
           </div>
@@ -264,14 +280,7 @@ watch(
   border-radius: 1.5rem 1.5rem 0 0;
   overflow: hidden;
   @apply bg-surface-container;
-  --profile-controls-clearance: calc(var(--map-controls-bottom) + var(--map-profile-clearance, 7rem) + var(--map-keyboard-offset, 0px));
-}
-.profile-grip {
-  touch-action: none;
-  cursor: ns-resize;
-}
-.profile-grip::after {
-  display: none;
+  --profile-controls-clearance: calc(var(--map-controls-bottom) + var(--map-profile-clearance, 10rem) + var(--map-keyboard-offset, 0px));
 }
 .profile-toolbar-blur {
   position: absolute;
@@ -294,13 +303,6 @@ watch(
   @apply bg-surface-container/[55%];
   backdrop-filter: blur(14px);
   mask-image: linear-gradient(transparent 15%, black);
-}
-.profile-grip :deep(.profile-grip-mark) {
-  width: 2.5rem;
-  height: 0.25rem;
-  border-radius: 999px;
-  background: currentColor;
-  opacity: 0.35;
 }
 .profile-page-enter-active {
   transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);

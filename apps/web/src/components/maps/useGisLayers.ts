@@ -1,4 +1,4 @@
-import { onMounted, ref, shallowRef } from 'vue'
+import { onMounted, ref, shallowReactive } from 'vue'
 import { PMTiles } from 'pmtiles'
 import { gisDatasets, gisFeatureCollectionSchema, isGisTileDataset, type GisDatasetCode } from '@kalongan/gis'
 import { api, apiUrl } from '@/framework/api'
@@ -13,7 +13,7 @@ export const gisLayers = gisDatasets.flatMap((dataset) => dataset.layers.map((id
 export function useGisLayers() {
   const available = ref<string[]>([])
   const selected = ref<string[]>([])
-  const datasets = shallowRef<Record<string, GisOverlay>>({})
+  const datasets = shallowReactive<Record<string, GisOverlay>>({})
   const loading = ref(false)
   const error = ref('')
   const loadingCodes = ref<string[]>([])
@@ -36,7 +36,7 @@ export function useGisLayers() {
     }
   }
   async function load(code: GisDatasetCode) {
-    if (datasets.value[code]) return
+    if (datasets[code]) return
     const existing = pending.get(code)
     if (existing) return existing
     loadingCodes.value = [...loadingCodes.value, code]
@@ -44,12 +44,12 @@ export function useGisLayers() {
       if (isGisTileDataset(code)) {
         const url = new URL(`public/gis-data/${code}/tiles`, apiUrl)
         const data = await readGisTileArchive(new PMTiles(url.href), code)
-        datasets.value = { ...datasets.value, [code]: { kind: 'tiles', data } }
+        datasets[code] = { kind: 'tiles', data }
         return
       }
       const response = await api.call('GET', '/public/gis-data/{code}', { params: { path: { code } } })
       const data = gisFeatureCollectionSchema.parse(response)
-      datasets.value = { ...datasets.value, [code]: { kind: 'geojson', data } }
+      datasets[code] = { kind: 'geojson', data }
     })()
     pending.set(code, request)
     try {
@@ -67,7 +67,7 @@ export function useGisLayers() {
     selected.value = [...selected.value, id]
     error.value = ''
     try {
-      if (!datasets.value[code]) await load(code)
+      if (!datasets[code]) await load(code)
     } catch (cause) {
       selected.value = selected.value.filter((value) => !gisLayers.some((layer) => layer.id === value && layer.code === code))
       error.value = cause instanceof Error ? cause.message : 'Lapisan tidak dapat dimuat.'
