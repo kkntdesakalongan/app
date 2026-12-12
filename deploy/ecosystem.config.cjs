@@ -1,4 +1,4 @@
-const origin = 'https://kalongan.southneuhof.tech'
+const origin = 'https://webgis.southneuhof.tech'
 
 module.exports = {
   apps: [{
