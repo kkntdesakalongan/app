@@ -371,6 +371,8 @@ function renderGis() {
             const fields: [string, unknown][] = []
             const labels = [
               ['hazardClass', 'Kelas bahaya'],
+              ['capacityClass', 'Kelas kapasitas'],
+              ['capacityScore', 'Skor kapasitas'],
               ['vulnerabilityClass', 'Kelas kerentanan'],
               ['landUse', 'Penggunaan lahan'],
               ['estimatedPopulation', 'Estimasi penduduk'],
@@ -380,7 +382,8 @@ function renderGis() {
             ]
             for (const [key, label] of labels) {
               const value = feature.properties?.[key]
-              if (value !== null && value !== undefined) fields.push([label, value])
+              if (key === 'capacityClass' && value === null) fields.push([label, 'Tidak tersedia'])
+              else if (value !== null && value !== undefined) fields.push([label, value])
             }
             return gisFeaturePopup(evacuationStyle(feature)?.label ?? definition.label, fields)
           },
@@ -738,6 +741,7 @@ onBeforeUnmount(() => {
                   <section v-for="layer in gisLayers.filter((item) => gis.selected.value.includes(item.id))" :key="layer.id">
                     <h2 class="font-medium">{{ layer.label }}</h2>
                     <p v-if="layer.id === 'estimasi-penduduk'" class="mt-1">Estimasi berdasarkan luas permukiman.</p>
+                    <p v-if="layer.id === 'risiko-longsor'" class="mt-1">Wilayah tanpa warna belum tercakup. Abu-abu berarti kelas risiko belum tersedia.</p>
                     <ul class="mt-1 space-y-1">
                       <li v-for="entry in mapGisLegend(layer)" :key="entry.label" class="flex items-center gap-2">
                         <span

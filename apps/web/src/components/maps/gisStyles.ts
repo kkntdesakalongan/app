@@ -1,7 +1,17 @@
 import type { Feature } from 'geojson'
 import type { PathOptions } from 'leaflet'
 import type { RemixIconName } from '@southneuhof/loom'
-import { evacuationKinds, evacuationSupportingDatasets, isProgeoDataset, landUseLegend, progeoDatasets, vulnerabilityClasses, vulnerabilityDatasets, type ProgeoCode } from '@kalongan/gis'
+import {
+  evacuationKinds,
+  evacuationSupportingDatasets,
+  hazardLegend,
+  isProgeoDataset,
+  landUseLegend,
+  progeoDatasets,
+  vulnerabilityClasses,
+  vulnerabilityDatasets,
+  type ProgeoCode,
+} from '@kalongan/gis'
 
 type PointDataset = Extract<(typeof progeoDatasets | typeof evacuationSupportingDatasets)[number], { geometry: 'point' }>['code']
 type LegendEntry = { label: string; color: string } & ({ symbol: 'point'; icon: RemixIconName } | { symbol?: 'line' | 'outline' })
@@ -26,10 +36,10 @@ export function evacuationStyle(feature?: Feature) {
   const kind = evacuationKinds.find((value) => value === feature?.properties?.kind)
   return kind ? evacuationStyles[kind] : undefined
 }
-export const hazardLegend = [
-  { label: 'Rendah', color: '#16a34a' },
+const capacityLegend = [
+  { label: 'Rendah', color: '#dc2626' },
   { label: 'Sedang', color: '#eab308' },
-  { label: 'Tinggi', color: '#dc2626' },
+  { label: 'Tinggi', color: '#16a34a' },
   { label: 'Tidak tersedia', color: '#64748b' },
 ]
 export const populationLegend = [
@@ -65,6 +75,7 @@ export function gisPane(id: string) {
 export function gisLegend(id: string): LegendEntry[] {
   if (id === 'batas-dusun') return [{ label: 'Batas Dusun', color: '#9a3412', symbol: 'outline' }]
   if (id === 'jalur-evakuasi') return Object.values(evacuationStyles)
+  if (id === 'kapasitas') return capacityLegend
   if (id === 'bahaya' || vulnerabilityDatasets.some(({ code }) => code === id)) return hazardLegend
   if (id === 'penggunaan-lahan') return landUseLegend
   if (id === 'estimasi-penduduk') return populationLegend
@@ -93,10 +104,10 @@ export function gisStyle(id: string, feature?: Feature): PathOptions {
   const entries = gisLegend(id)
   const properties = feature?.properties
   let entry = entries[0]
-  if (entries === hazardLegend) {
-    const classification = properties?.hazardClass ?? properties?.vulnerabilityClass
+  if (entries === hazardLegend || entries === capacityLegend) {
+    const classification = properties?.hazardClass ?? properties?.vulnerabilityClass ?? properties?.capacityClass
     const index = vulnerabilityClasses.findIndex((level) => level === classification)
-    entry = hazardLegend[index < 0 ? vulnerabilityClasses.length : index]
+    entry = entries[index < 0 ? vulnerabilityClasses.length : index]
   }
   if (id === 'penggunaan-lahan') entry = landUseLegend.find((item) => item.label === properties?.landUse) ?? landUseLegend[landUseLegend.length - 1]
   if (id === 'estimasi-penduduk') {

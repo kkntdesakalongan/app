@@ -3,6 +3,7 @@ import proj4 from 'proj4'
 import shp from 'shpjs'
 import { z } from 'zod/v4'
 import {
+  capacityProperties,
   evacuationKinds,
   evacuationSupportingDatasets,
   gisCodeSchema,
@@ -34,6 +35,17 @@ function sourceName(properties: Record<string, unknown>, field?: string) {
 
 function canonicalProperties(code: DatasetCode, properties: Record<string, unknown>, canonicalOnly = false) {
   switch (code) {
+    case 'kapasitas': {
+      if (canonicalOnly || 'capacityClass' in properties) return capacityProperties.parse(properties)
+      const source = z
+        .object({
+          'NAMA DUSUN': nullableText,
+          KELAS_CAPA: z.union([z.int().min(1).max(3), z.nan().transform(() => null)]).nullable(),
+          S_Capacity: z.union([z.number(), z.nan().transform(() => null)]).nullable(),
+        })
+        .parse(properties)
+      return { name: sourceName(source, 'NAMA DUSUN'), capacityClass: source.KELAS_CAPA === null ? null : vulnerabilityClasses[source.KELAS_CAPA - 1], capacityScore: source.S_Capacity }
+    }
     case 'bahaya': {
       if (canonicalOnly || 'hazardClass' in properties) return z.object({ hazardClass }).parse(properties)
       const source = z.object({ KELAS_3: hazardClass }).parse(properties)

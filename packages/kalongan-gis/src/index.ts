@@ -60,15 +60,28 @@ export const progeoProperties = {
 
 const intersectionDataset = { code: "intersection", name: "Interseksi" } as const;
 
-export type GisTileCode = typeof intersectionDataset.code;
+const tileDatasets = [
+  intersectionDataset,
+  { code: "bahaya-longsor", name: "Bahaya Longsor" },
+  { code: "risiko-longsor", name: "Risiko Longsor (parsial)" },
+] as const;
+
+export type GisTileCode = (typeof tileDatasets)[number]["code"];
 export function isGisTileDataset(code: string): code is GisTileCode {
-  return code === intersectionDataset.code;
+  return tileDatasets.some((dataset) => dataset.code === code);
 }
 
-export const gisTileMetadataSchema = z.object({
+export const hazardLegend = [
+  { label: "Rendah", color: "#16a34a" },
+  { label: "Sedang", color: "#eab308" },
+  { label: "Tinggi", color: "#dc2626" },
+  { label: "Tidak tersedia", color: "#64748b" },
+];
+const sourceFeatures = z.int().positive().max(2147483647);
+const intersectionMetadata = z.object({
   dataset_code: z.literal(intersectionDataset.code),
   source_field: z.literal("KELAS"),
-  source_features: z.int().positive().max(2147483647),
+  source_features: sourceFeatures,
   legend: z.array(z.object({
     label: z.string().trim().min(1),
     color: z.string().regex(/^#[0-9a-f]{6}$/i),
@@ -79,14 +92,29 @@ export const gisTileMetadataSchema = z.object({
   }, "Legenda KELAS harus menggunakan warna penggunaan lahan dan label yang unik."),
 });
 
+const classifiedMetadata = z.object({
+  source_features: sourceFeatures,
+  legend: z.array(z.object({ label: z.string(), color: z.string() })).length(hazardLegend.length).refine(
+    (entries) => entries.every(({ label, color }, index) =>
+      label === hazardLegend[index]?.label && color.toLowerCase() === hazardLegend[index]?.color),
+    "Legenda harus sesuai dengan kelas rendah, sedang, tinggi, dan tidak tersedia.",
+  ),
+});
+export const gisTileMetadataSchema = z.discriminatedUnion("dataset_code", [
+  intersectionMetadata,
+  classifiedMetadata.extend({ dataset_code: z.literal("bahaya-longsor"), source_field: z.literal("KELAS_BAHAYA") }),
+  classifiedMetadata.extend({ dataset_code: z.literal("risiko-longsor"), source_field: z.literal("KELAS_RISK") }),
+]);
+
 export const gisDatasets = [
-  { code: "bahaya", name: "Bahaya", layers: ["bahaya"] },
+  { code: "bahaya", name: "Bahaya (arsip)", layers: ["bahaya"] },
+  { code: "kapasitas", name: "Kapasitas Dusun", layers: ["kapasitas"] },
   { code: "keterpaparan", name: "Keterpaparan", layers: ["penggunaan-lahan", "estimasi-penduduk"] },
   { code: "area-longsor", name: "Area Longsor", layers: ["area-longsor"] },
   { code: "area-terdampak", name: "Area Terdampak", layers: ["area-terdampak"] },
   { code: "persil-tanah", name: "Persil Tanah", layers: ["persil-tanah"] },
   { code: "jalur-evakuasi", name: "Jalur Evakuasi", layers: ["jalur-evakuasi"] },
-  ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets, intersectionDataset, ...progeoDatasets].map(({ code, name }) => ({
+  ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets, ...tileDatasets, ...progeoDatasets].map(({ code, name }) => ({
     code,
     name,
     layers: code === "dusun-demografi" ? (["dusun-demografi", "batas-dusun"] as const) : ([code] as const),
@@ -98,6 +126,10 @@ const evacuationProperties = z.object({
   name: z.string().trim().min(1).nullable(),
 });
 const namedProperties = z.object({ name: z.string().trim().min(1).nullable() });
+export const capacityProperties = namedProperties.extend({
+  capacityClass: z.enum(vulnerabilityClasses).nullable(),
+  capacityScore: z.number().min(1).max(3).nullable(),
+});
 const vulnerabilityProperties = namedProperties.extend({
   vulnerabilityClass: z.enum(vulnerabilityClasses).nullable(),
 });
@@ -172,7 +204,9 @@ export function gisDatasetProperties(code: GisDatasetCode) {
   const progeo = progeoDatasets.find((entry) => entry.code === code);
   const expectedTypes = geometryTypes[progeo?.geometry ?? supporting?.geometry ?? "polygon"];
   const propertySchema =
-    progeo
+    code === "kapasitas"
+      ? capacityProperties
+      : progeo
       ? progeoProperties[progeo.code]
       : vulnerability
       ? vulnerabilityProperties

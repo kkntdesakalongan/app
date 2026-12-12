@@ -10,7 +10,9 @@ defineEmits<{ toggle: [id: string, code: GisDatasetCode]; retry: [] }>()
 
 const groups = {
   'batas-wilayah': { label: 'Batas Wilayah', icon: 'map-2', layerIds: ['batas-administrasi', 'batas-dusun'] },
-  bahaya: { label: 'Bahaya', icon: 'alert', layerIds: ['bahaya', 'intersection'] },
+  bahaya: { label: 'Bahaya', icon: 'alert', layerIds: ['bahaya-longsor', 'bahaya', 'intersection'] },
+  kapasitas: { label: 'Kapasitas', icon: 'shield-check', layerIds: ['kapasitas'] },
+  risiko: { label: 'Risiko', icon: 'alarm-warning', layerIds: ['risiko-longsor'] },
   keterpaparan: { label: 'Keterpaparan', icon: 'community', layerIds: ['penggunaan-lahan', 'estimasi-penduduk'] },
   kerentanan: {
     label: 'Kerentanan',

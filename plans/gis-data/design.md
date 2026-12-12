@@ -23,7 +23,10 @@ upload metadata. Seeds insert missing records and preserve uploaded data.
 
 | Dataset | Supplied layers |
 |---|---|
-| bahaya | Bahaya |
+| bahaya | Bahaya (arsip) |
+| bahaya-longsor | Bahaya Longsor |
+| kapasitas | Kapasitas Dusun |
+| risiko-longsor | Risiko Longsor (parsial) |
 | keterpaparan | Penggunaan Lahan, Estimasi Penduduk |
 | area-longsor | Area Longsor |
 | area-terdampak | Area Terdampak |
@@ -72,7 +75,42 @@ Select the named polygon shapefile from the physical or environmental vulnerabil
 ZIP for each upload. Use KELAS for physical vulnerability. Use SKOR values 1, 2,
 and 3 for low, medium, and high environmental vulnerability. Show missing classes
 as unavailable. Publish only the normalized class and applicable display name.
-The Risiko folder has no source files.
+
+## Capacity, hazard, and risk
+
+Upload the [capacity ZIP](https://drive.google.com/file/d/1-y9r2gqWeYLu8mYI-z911ljlgjMlBAIu/view)
+to Kapasitas Dusun. Keep only the name from `NAMA DUSUN`, the score from
+`S_Capacity`, and the class from `KELAS_CAPA`. Nine of the 30 polygons have
+no score or class. Use gray for missing values. For capacity, low is red,
+medium is yellow, and high is green. Reverse red and green for hazard and risk.
+
+The [hazard delivery](https://drive.google.com/drive/folders/1SXeBputMg4dWXfl0K5LYk83uWfaFMIcr)
+supplies sections 1–3, 5–7, and 10–12. Use the team's [section 13](https://drive.google.com/file/d/1UiyDYyAzYKfp_6OcfcZpophScKPpD4R2/view)
+and [DONE files](https://drive.google.com/drive/folders/1Ta5YeH1qu1SbXM7ePIcc0nObB0UTy4P8)
+for 4, 8, and 9. The small section 8 patch and the nonempty geometry in
+section 9 match the corresponding DONE pixels. Count each section once.
+Use the numeric hazard class for each section, including `KELASS` for
+7, 11, and 13. Keep the previous Bahaya overlay available as an archive.
+
+The [risk delivery](https://drive.google.com/drive/folders/1zeOYg_PNS5AKCLyT-tKAbKlFhkn4pLOj)
+covers sections 1, 2, 7, 12, and 13. Use `KELAS_1` for section 1 and
+`KELAS_RISK` for the rest. Sections 1 and 2 have blank classes. Sections
+12 and 13 include zeros. Show both as unavailable. Keep areas outside
+coverage transparent. The two versions of section 13 give identical pixels.
+Use CVH_13 only. Never infer risk from hazard.
+
+For these raster layers, sample the EPSG:32749 polygons on a 0.2 m grid.
+Use nearest-neighbor reprojection to EPSG:3857 and PNG tiles for zooms
+12–19. Classes 1, 2, and 3 mean low, medium, and high. MBTiles uses TMS
+rows and stores the application metadata in its `json` field. Set
+`dataset_code`, `source_features`, `legend`, and the normalized
+`source_field` (`KELAS_BAHAYA` or `KELAS_RISK`). Use the four entries from
+`hazardLegend` in catalog order.
+
+With Pillow and pmtiles 3.8.2 installed, run
+`python scripts/prepare-gis-mbtiles.py bahaya-longsor.mbtiles bahaya-longsor.pmtiles`.
+Repeat for risiko-longsor. Upload each PMTiles file to its Data GIS record.
+This preserves the PNG bytes and lets the map read only visible tiles.
 
 ## Map interaction
 
@@ -82,7 +120,7 @@ Legend control while open. Show three columns of group buttons. Each group
 has its own icon and shows a badge when any of its layers are active.
 Selecting a group opens its layer list. Back returns to the grid and
 preserves the selected overlays. Use the Drive groups Batas Wilayah, Bahaya,
-Keterpaparan, Kerentanan, Jalur Evakuasi, Tanah Musnah, and Progeo.
+Kapasitas, Risiko, Keterpaparan, Kerentanan, Jalur Evakuasi, Tanah Musnah, and Progeo.
 Fade and scale the group grid and list on change. Respect reduced motion.
 Any combination of overlays is valid.
 Unavailable datasets cannot be selected. Closing the control preserves visibility.
