@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { gisTileMetadataSchema } from '@kalongan/gis'
 import { convertGisBytes } from '../gisConversionCore'
-import { gisStyle } from '../gisStyles'
+import { cropFilter, gisLegend, gisStyle } from '../gisStyles'
 
 const geometry = {
   type: 'Polygon',
@@ -38,4 +38,23 @@ it('rejects hazard data or reversed severity colors in a risk archive', () => {
   expect(gisTileMetadataSchema.safeParse(risk).success).toBe(true)
   expect(gisTileMetadataSchema.safeParse({ ...risk, source_field: 'KELAS_BAHAYA' }).success).toBe(false)
   expect(gisTileMetadataSchema.safeParse({ ...risk, legend: legend.map((entry, index) => ({ ...entry, color: legend[2 - index]?.color ?? entry.color })) }).success).toBe(false)
+})
+
+it('separates fields and plantations while keeping their original land-use colors', () => {
+  const features = ['Ladang', 'Sawah Irigasi', 'Sawah Tadah Hujan', 'Perkebunan', 'Hutan', 'Tidak diketahui'].map((landUse) => ({
+    type: 'Feature' as const,
+    geometry: { type: 'Polygon' as const, coordinates: geometry.coordinates },
+    properties: { landUse },
+  }))
+  const fields = features.filter((feature) => cropFilter('pertanian')?.(feature))
+  const plantations = features.filter((feature) => cropFilter('perkebunan')?.(feature))
+  expect(fields.map((feature) => feature.properties.landUse)).toEqual(['Ladang', 'Sawah Irigasi', 'Sawah Tadah Hujan'])
+  expect(plantations.map((feature) => feature.properties.landUse)).toEqual(['Perkebunan'])
+  for (const [id, visible] of [
+    ['pertanian', fields],
+    ['perkebunan', plantations],
+  ] as const) {
+    expect(gisLegend(id)).toEqual(visible.map((feature) => ({ label: feature.properties.landUse, color: gisStyle('penggunaan-lahan', feature).color })))
+    for (const feature of visible) expect(gisStyle(id, feature).color).toBe(gisStyle('penggunaan-lahan', feature).color)
+  }
 })

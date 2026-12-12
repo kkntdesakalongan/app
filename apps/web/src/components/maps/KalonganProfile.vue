@@ -4,7 +4,7 @@ import { breakpointsTailwind, useBreakpoints, useElementSize } from '@vueuse/cor
 import { Button, IconButton } from '@southneuhof/loom-m3-vue'
 import { Icon } from '@southneuhof/loom'
 import type { MapSearchItem } from './MapSearch.vue'
-import { commodityPhotos } from '@/assets/commodities/photos'
+import { commodityPhotos, villageCommodities } from '@/assets/commodities/photos'
 import { formatAttribute } from './progeoPopups'
 
 const props = defineProps<{
@@ -118,6 +118,7 @@ function finishProfileSwitch() {
   focusOverview = false
 }
 const number = new Intl.NumberFormat('id-ID')
+const commodities = computed(() => (props.selected ? props.fruits.map((name) => ({ name, ...commodityPhotos[name] })) : villageCommodities))
 const stats = computed(() => {
   const counts = props.selected
     ? [
@@ -233,15 +234,15 @@ watch(
                   <dd>{{ formatAttribute(value) }}</dd>
                 </div>
               </dl>
-              <section v-if="selected" class="mt-2">
-                <h3 class="text-sm font-semibold">Komoditas buah</h3>
-                <ul v-if="fruits.length" class="mt-2 flex flex-wrap gap-1.5">
-                  <li v-for="fruit in fruits" :key="fruit" class="text-sm capitalize">
-                    <a v-if="commodityPhotos[fruit]" :href="commodityPhotos[fruit].source" target="_blank" :aria-label="`Sumber foto ${fruit}`" class="block w-20">
-                      <img :src="commodityPhotos[fruit].url" alt="" loading="lazy" class="aspect-[4/3] w-full rounded-lg object-cover" />
-                      {{ fruit }}
+              <section class="mt-2">
+                <h3 class="text-sm font-semibold">{{ selected ? 'Komoditas buah' : 'Komoditas' }}</h3>
+                <ul v-if="commodities.length" class="mt-2 gap-1.5" :class="selected ? 'flex flex-wrap' : 'grid grid-cols-3'">
+                  <li v-for="{ name, url, source } in commodities" :key="name" class="text-sm capitalize">
+                    <a v-if="url" :href="source" target="_blank" :aria-label="`Sumber foto ${name}`" class="block" :class="{ 'w-20': selected }">
+                      <img :src="url" alt="" loading="lazy" class="aspect-[4/3] w-full rounded-lg object-cover" />
+                      {{ name }}
                     </a>
-                    <span v-else class="block rounded-full bg-surface-container-high px-2.5 py-1">{{ fruit }}</span>
+                    <span v-else class="block rounded-full bg-surface-container-high px-2.5 py-1">{{ name }}</span>
                   </li>
                 </ul>
                 <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat.</p>

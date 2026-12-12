@@ -109,7 +109,7 @@ export const gisTileMetadataSchema = z.discriminatedUnion("dataset_code", [
 export const gisDatasets = [
   { code: "bahaya", name: "Bahaya (arsip)", layers: ["bahaya"] },
   { code: "kapasitas", name: "Kapasitas Dusun", layers: ["kapasitas"] },
-  { code: "keterpaparan", name: "Keterpaparan", layers: ["penggunaan-lahan", "estimasi-penduduk"] },
+  { code: "keterpaparan", name: "Keterpaparan", layers: ["penggunaan-lahan", "estimasi-penduduk", "pertanian", "perkebunan"] },
   { code: "area-longsor", name: "Area Longsor", layers: ["area-longsor"] },
   { code: "area-terdampak", name: "Area Terdampak", layers: ["area-terdampak"] },
   { code: "persil-tanah", name: "Persil Tanah", layers: ["persil-tanah"] },

@@ -25,7 +25,7 @@ const groups = {
     layerIds: ['jalur-evakuasi', 'rambu-jalur-evakuasi', 'rambu-peringatan', 'titik-longsor', 'jaringan-jalan', 'masjid'],
   },
   'tanah-musnah': { label: 'Tanah Musnah', icon: 'landscape', layerIds: ['area-longsor', 'area-terdampak', 'persil-tanah'] },
-  progeo: { label: 'Progeo', icon: 'heart-pulse', layerIds: ['dusun-demografi', 'dusun-komoditas', 'posyandu', 'puskesmas'] },
+  progeo: { label: 'Progeo', icon: 'heart-pulse', layerIds: ['dusun-demografi', 'dusun-komoditas', 'pertanian', 'perkebunan', 'posyandu', 'puskesmas'] },
 } satisfies Record<string, { label: string; icon: RemixIconName; layerIds: (typeof gisLayers)[number]['id'][] }>
 
 const layersById = new Map(gisLayers.map((layer) => [layer.id, layer]))

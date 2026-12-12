@@ -6,6 +6,8 @@ import { readGisTileArchive, type GisOverlay } from './gisRasterTiles'
 const loadDatasets = api.collection('/public/gis-data')
 const layerLabels: Record<string, string> = {
   'batas-dusun': 'Batas Dusun',
+  pertanian: 'Pertanian',
+  perkebunan: 'Perkebunan',
   'penggunaan-lahan': 'Penggunaan Lahan',
   'estimasi-penduduk': 'Estimasi Penduduk',
 }

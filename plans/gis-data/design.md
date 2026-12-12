@@ -27,7 +27,7 @@ upload metadata. Seeds insert missing records and preserve uploaded data.
 | bahaya-longsor | Bahaya Longsor |
 | kapasitas | Kapasitas Dusun |
 | risiko-longsor | Risiko Longsor |
-| keterpaparan | Penggunaan Lahan, Estimasi Penduduk |
+| keterpaparan | Penggunaan Lahan, Estimasi Penduduk, Pertanian, Perkebunan |
 | area-longsor | Area Longsor |
 | area-terdampak | Area Terdampak |
 | persil-tanah | Persil Tanah |
@@ -171,6 +171,15 @@ legend. Check both map views with the merged archive.
 Prove that a failed replacement preserves the active archive.
 
 ## Progeo overlays
+
+Pertanian and Perkebunan filter the existing Keterpaparan polygons by land use.
+Pertanian includes Ladang, Sawah Irigasi, and Sawah Tadah Hujan. Perkebunan
+includes only Perkebunan. Both use the land-use colors and share the same
+download with Penggunaan Lahan and Estimasi Penduduk.
+
+Show the six [PROGEO commodity photos](https://drive.google.com/drive/folders/1uCfVIt4bnBHgjK4X4ZoMHcdkQle41y0_)
+in the village profile. Link each thumbnail to the supplied photo. The source
+does not assign these crops to individual dusun or polygons.
 
 Add Demografi Dusun, Komoditas Buah Dusun, Posyandu, and Puskesmas as separate
 overlays. Accept the supplied GeoJSON in Settings > Data GIS. Reproject the

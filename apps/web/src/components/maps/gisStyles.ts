@@ -66,7 +66,18 @@ const progeoColors = {
   puskesmas: '#be185d',
 } satisfies Record<ProgeoCode, string>
 
+const cropLegends = new Map([
+  ['pertanian', landUseLegend.filter(({ label }) => ['Ladang', 'Sawah Irigasi', 'Sawah Tadah Hujan'].includes(label))],
+  ['perkebunan', landUseLegend.filter(({ label }) => label === 'Perkebunan')],
+])
+
+export function cropFilter(id: string) {
+  const entries = cropLegends.get(id)
+  return entries ? (feature: Feature) => entries.some(({ label }) => label === feature.properties?.landUse) : undefined
+}
+
 export function gisPane(id: string) {
+  if (cropLegends.has(id)) return 'gis-crops'
   if (id === 'jalur-evakuasi') return 'gis-routes'
   if (id === 'jaringan-jalan') return 'gis-roads'
   return 'gis-polygons'
@@ -77,6 +88,8 @@ export function gisLegend(id: string): LegendEntry[] {
   if (id === 'jalur-evakuasi') return Object.values(evacuationStyles)
   if (id === 'kapasitas') return capacityLegend
   if (id === 'bahaya' || vulnerabilityDatasets.some(({ code }) => code === id)) return hazardLegend
+  const crops = cropLegends.get(id)
+  if (crops) return crops
   if (id === 'penggunaan-lahan') return landUseLegend
   if (id === 'estimasi-penduduk') return populationLegend
   const progeo = progeoDatasets.find(({ code }) => code === id)
@@ -109,7 +122,7 @@ export function gisStyle(id: string, feature?: Feature): PathOptions {
     const index = vulnerabilityClasses.findIndex((level) => level === classification)
     entry = entries[index < 0 ? vulnerabilityClasses.length : index]
   }
-  if (id === 'penggunaan-lahan') entry = landUseLegend.find((item) => item.label === properties?.landUse) ?? landUseLegend[landUseLegend.length - 1]
+  if (id === 'penggunaan-lahan' || cropLegends.has(id)) entry = entries.find((item) => item.label === properties?.landUse) ?? landUseLegend[landUseLegend.length - 1]
   if (id === 'estimasi-penduduk') {
     const value = properties?.estimatedPopulation
     entry = populationLegend[typeof value !== 'number' ? 5 : value === 0 ? 0 : value <= 10 ? 1 : value <= 100 ? 2 : value <= 1000 ? 3 : 4]

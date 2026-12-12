@@ -10,7 +10,7 @@ import type { Feature } from 'geojson'
 import 'leaflet/dist/leaflet.css'
 import { isGisTileDataset, isProgeoDataset, type GisDatasetCode } from '@kalongan/gis'
 import { api } from '@/framework/api'
-import { evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
+import { cropFilter, evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
 import GisLayerPicker from './GisLayerPicker.vue'
 import KalonganProfile from './KalonganProfile.vue'
 import { containsPosition, dusunName } from './kalonganProfile'
@@ -366,6 +366,7 @@ function renderGis() {
     const legend = gisLegend(definition.id)
     const options: L.GeoJSONOptions & L.PathOptions = {
       pane: gisPane(definition.id),
+      filter: cropFilter(definition.id),
       className: batasDusun ? 'batas-dusun' : '',
       renderer: definition.id === 'kerentanan-fisik' || definition.id === 'rumah' ? gisPolygonRenderer : undefined,
       style: (feature) => gisStyle(definition.id, feature),
@@ -427,6 +428,7 @@ function renderGis() {
             ]
             for (const [key, label] of labels) {
               const value = feature.properties?.[key]
+              if (key === 'landUse' && value === definition.label) continue
               if (key === 'capacityClass' && value === null) fields.push([label, 'Tidak tersedia'])
               else if (value !== null && value !== undefined) fields.push([label, value])
             }
@@ -608,6 +610,7 @@ onMounted(() => {
   })
   map.createPane('gis-tiles').style.zIndex = '345'
   map.createPane('gis-polygons').style.zIndex = '350'
+  map.createPane('gis-crops').style.zIndex = '355'
   gisPolygonRenderer = L.canvas({ pane: 'gis-polygons' })
   map.createPane('ews-ranges').style.zIndex = '360'
   map.createPane('gis-roads').style.zIndex = '405'
