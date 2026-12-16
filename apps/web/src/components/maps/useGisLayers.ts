@@ -12,6 +12,11 @@ const layerLabels: Record<string, string> = {
   'estimasi-penduduk': 'Estimasi Penduduk',
 }
 export const gisLayers = gisDatasets.flatMap((dataset) => dataset.layers.map((id) => ({ id, label: layerLabels[id] ?? dataset.name, code: dataset.code })))
+const defaultLayers = [
+  { id: 'batas-dusun', code: 'dusun-demografi' },
+  { id: 'bahaya-longsor', code: 'bahaya-longsor' },
+  { id: 'jalur-evakuasi', code: 'jalur-evakuasi' },
+] satisfies readonly { id: (typeof gisLayers)[number]['id']; code: GisDatasetCode }[]
 export function useGisLayers() {
   const available = ref<string[]>([])
   const selected = ref<string[]>([])
@@ -27,9 +32,12 @@ export function useGisLayers() {
     try {
       const { data: records } = await loadDatasets()
       available.value = records.filter((record) => record.available).map((record) => record.code)
-      if (selectDefault && available.value.includes('dusun-demografi')) {
-        selectDefault = false
-        await toggle('batas-dusun', 'dusun-demografi')
+      if (selectDefault) {
+        const defaults = defaultLayers.filter(({ code }) => available.value.includes(code))
+        if (defaults.length) {
+          selectDefault = false
+          await Promise.all(defaults.map(({ id, code }) => toggle(id, code)))
+        }
       }
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Lapisan tidak dapat dimuat.'
