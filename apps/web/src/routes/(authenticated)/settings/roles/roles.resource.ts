@@ -11,7 +11,7 @@ const loadDetail = api.record('/roles/detail/{id}')
 const querySchema = z.object({ ...collectionQueryFields, sort: z.enum(['roleCode', 'name']).optional() })
 const createSchema = api.bodySchema('POST', '/roles/create').strip()
 const updateSchema = api.bodySchema('PATCH', '/roles/update/{id}').strip()
-const editableFields = ['roleCode', 'name', 'description', 'active']
+const editableFields = ['roleCode', 'name', 'description', 'active'] as const
 
 export const roles = defineResource({
   key: 'roles',

@@ -32,13 +32,15 @@ function makeRoles(key: string, userId: string) {
     list: {
       permission: null,
       route: { name: 'settings-users-detail-role-assignments', params: { userId } },
-      ...rolesTable,
+      schema: rowSchema,
+      columns: {},
       load: async (): Promise<CollectionResult<Row>> => ({ data: emptyRoleRows }),
     },
     detail: {
       permission: null,
       route: { name: 'settings-users-detail', params: () => ({ userId }) },
-      ...rolesDetail,
+      schema: rowSchema,
+      fields: {},
       load: loadRoleDetail,
     },
   })

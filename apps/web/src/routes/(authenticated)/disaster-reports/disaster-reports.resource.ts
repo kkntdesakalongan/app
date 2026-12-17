@@ -32,7 +32,7 @@ export const resource = defineResource({
   detail: {
     ...disasterReportRoutes.detail,
     load: loadDetail,
-    fields: ['title', 'description', 'categoryName', 'location', 'createdAt', 'image'],
+    fields: { title: {}, description: {}, categoryName: {}, location: {}, createdAt: {}, image: {} },
   },
   update: {
     ...disasterReportRoutes.update,

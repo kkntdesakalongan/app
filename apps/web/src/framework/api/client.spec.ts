@@ -123,8 +123,8 @@ describe('Carta reads', () => {
     }
     const querySchema: z.ZodType<PermissionsQuery, PermissionsQuery> = z.object({ ...queryFields, sort: z.enum(['permissionCode', 'name']) })
     const path = '/roles/{roleId}/permissions'
-    const scope = { key: 'role-permissions', identity: (record: { id: string }) => record.id }
-    const list = { permission: null, columns: ['permissionCode'], querySchema }
+    const scope = { key: 'role-permissions', identity: (record: { id: string; permissionCode: string }) => record.id }
+    const list = { permission: null, columns: ['permissionCode'] as const, querySchema }
     const unparsed = defineResource({ ...scope, list: { ...list, load: api.collection(path) } })
     const parsed = defineResource({
       ...scope,

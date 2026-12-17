@@ -51,7 +51,7 @@ const form = defineForm({
       </div>
     </section>
     <Form v-else v-bind="form" @submitted="showSuccess">
-      <template #actions="actions">
+      <template #form-actions="actions">
         <div class="intake-dock">
           <div class="intake-blur" aria-hidden="true">
             <div />
