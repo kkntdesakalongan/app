@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { defineEntity } from '../entity.js'
 import { compileManifest, installSprindle, requestContext, sprindleNotFound, sprindleOnError } from '../hono.js'
 import type { FileRouteManifest, SprindleInstallOptions } from '../hono.js'
-import { authenticated, create, defineRoute, defineScope, deleteRoute, detail, forScope, list, listQuery, update } from '../routes.js'
+import { authenticated, create, defineRoute, defineScope, deleteRoute, detail, forScope, list, listMetaSchema, listQuery, update } from '../routes.js'
 import type { ResourceOperations, ScopeView } from '../routes.js'
 
 const name = z.object({ name: z.string() })
@@ -175,7 +175,10 @@ test('enriches with the declaring scope before applying route enrichment', async
       return { ...record, label: `${context.region}/${await identity()}` }
     } },
   })
-  const child = defineScope({ context: () => ({ region: 'south' }), identity: () => 'child' })
+  const child = defineScope({
+    context: () => ({ region: 'south' }), identity: () => 'child',
+    source: { ...source, async detail({ id }) { return { id, name: 'Child' } } },
+  })
   type Scope = ScopeView<{ region: string }, typeof entity, typeof enriched, string>
   const enriched = defineEntity('public-widget', { table: {}, schemas: { ...entity.schemas, select } })
   const GET = forScope<Scope>().detail({
@@ -183,8 +186,12 @@ test('enriches with the declaring scope before applying route enrichment', async
       return { ...record, label: `${record.label}/${context.region}/${await identity()}` }
     },
   })
-  const app = install([endpoint('/widgets/:id', { GET }, [parent, child])])
-  await response(app.request('/widgets/w1'), 200, { data: { ...widget, label: { text: 'north/parent/south/child' } } })
+  const app = install([
+    endpoint('/parent/:id', { GET: detail() }, [parent]),
+    endpoint('/widgets/:id', { GET }, [parent, child]),
+  ])
+  await response(app.request('/parent/w1'), 200, { data: { ...widget, label: { text: 'north/parent' } } })
+  await response(app.request('/widgets/w1'), 200, { data: { id: 'w1', name: 'Child', label: { text: 'north/parent/south/child' } } })
 })
 
 test('classifies invalid request data as 400 and rejected enrichment output as 500', async () => {
@@ -314,16 +321,57 @@ const invalidManifests = [
   [[endpoint('/widgets', { GET: detail() }, [resource])], /needs parameter "id"/],
 ] as const
 
-test.each(invalidManifests)('rejects invalid manifest %#: %j', async (entries, error) => {
-  expect(() => compileManifest([valid, ...entries])).toThrow(error)
+test.each(invalidManifests)('rejects invalid manifest %#: %j', (entries, error) => {
+  expect(() => compileManifest(entries)).toThrow(error)
+})
+
+test.each([
+  [valid, /duplicate GET/],
+  [endpoint('/widgets', { GET: list() }, [defineScope({ entity })]), /needs a resource source or adapter/],
+] as const)('rejects invalid installations before mounting any route (%#)', async (entry, error) => {
   const app = new Hono()
-  expect(() => installSprindle(app, [valid, ...entries])).toThrow(error)
+  expect(() => installSprindle(app, [valid, entry])).toThrow(error)
   expect((await app.request(valid.httpPath)).status).toBe(404)
 })
 
-test('rejects a missing adapter or source before mounting any route', async () => {
-  const app = new Hono()
-  const entry = endpoint('/widgets', { GET: list() }, [defineScope({ entity })])
-  expect(() => installSprindle(app, [valid, entry])).toThrow(/needs a resource source or adapter/)
-  expect((await app.request(valid.httpPath)).status).toBe(404)
+test('validates list and detail resource routes against their declared response schema', async () => {
+  const enrichedItem = row.extend({ totalUnits: z.number().int() })
+  const listResponse = z.object({
+    data: z.array(enrichedItem),
+    meta: listMetaSchema,
+    context: z.object({ grandTotal: z.number().int() }),
+  })
+  const detailResponse = z.object({ data: enrichedItem })
+  const app = install([
+    endpoint('/widgets/list', {
+      GET: list({
+        response: listResponse,
+        async run() {
+          return {
+            data: [{ ...storedWidget, totalUnits: 7 }],
+            total: 1,
+            context: { grandTotal: 7 },
+          }
+        },
+      }),
+    }, [resource]),
+    endpoint('/widgets/detail/:id', {
+      GET: detail({
+        response: detailResponse,
+        async run({ state }) {
+          return state.id === 'w1' ? { ...storedWidget, totalUnits: 7 } : { ...storedWidget }
+        },
+      }),
+    }, [resource]),
+  ])
+
+  await response(app.request('/widgets/list'), 200, {
+    data: [{ id: 'w1', name: 'Widget', totalUnits: 7 }],
+    meta: { page: 1, pageSize: 10, total: 1 },
+    context: { grandTotal: 7 },
+  })
+  await response(app.request('/widgets/detail/w1'), 200, {
+    data: { id: 'w1', name: 'Widget', totalUnits: 7 },
+  })
+  await response(app.request('/widgets/detail/missing-field'), 500, { error: 'internal_error' })
 })
