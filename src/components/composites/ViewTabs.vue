@@ -1,97 +1,57 @@
-<script setup lang="ts">
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@southneuhof/loom-m3-vue'
-import { computed, inject } from 'vue'
-import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
-import { defaultAccessAdapter, frameworkAdaptersKey } from '../../adapters/projectAdapters'
-import Icon from '../base/Icon.vue'
+<script setup lang="ts" generic="TValue extends string = string">
+import { computed, inject, useId } from 'vue'
+import { routeLocationKey, routerKey } from 'vue-router'
+import { defaultAccessAdapter, resourceRuntimeKey } from '../../runtime'
+import TabStrip from './TabStrip.vue'
 import type { ViewTabsItem, ViewTabsProps } from './viewTabs'
 export type { ViewTabsItem, RoutedTabItem, ViewTabsProps } from './viewTabs'
 
-const props = defineProps<ViewTabsProps>()
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const props = defineProps<ViewTabsProps<TValue>>()
+const emit = defineEmits<{ 'update:modelValue': [value: TValue] }>()
+defineSlots<{ panel?(props: { item: ViewTabsItem<TValue> }): unknown }>()
+
+const id = useId()
 const router = inject(routerKey, null)
 const route = inject(routeLocationKey, null)
-const access = inject(frameworkAdaptersKey, null)?.access ?? defaultAccessAdapter
-const localItems = computed(() => props.items.filter((item): item is ViewTabsItem => item.to === undefined))
-defineSlots<{ panel?(props: { item: ViewTabsItem }): unknown }>()
-
-function updateModelValue(value: string | number | undefined) {
-  if (typeof value === 'string') emit('update:modelValue', value)
-}
+const access = inject(resourceRuntimeKey, undefined)?.adapters.access ?? defaultAccessAdapter
 const routed = computed(() => props.modelValue === undefined)
+const sections = computed(() => props.items.filter((item): item is ViewTabsItem<TValue> => item.to === undefined))
 const routes = computed(() => {
   if (!routed.value) return []
   if (!router || !route) throw new Error('[loom] Routed ViewTabs requires Vue Router.')
+  const shared = Object.fromEntries(Object.entries(route.query).filter(([key]) => key.includes('.')))
   return props.items.flatMap((item) => {
-    if (item.to === undefined) return []
-    if (item.permission && !access.allows({ operation: 'detail', permission: item.permission, record: props.record })) return []
-    const target = router.resolve(item.to)
-    const query = { ...Object.fromEntries(Object.entries(route.query).filter(([key]) => key.includes('.'))), ...target.query }
-    return [{ ...item, target: { path: target.path, query, hash: target.hash } }]
+    if (item.to === undefined || (item.permission && !access.allows({ operation: 'detail', permission: item.permission, record: props.record }))) return []
+    const { path, query, hash } = router.resolve(item.to)
+    const target = { path, query: { ...shared, ...query }, hash }
+    return [{ ...item, key: path, target, href: router.resolve(target).href }]
   })
 })
-const activePath = computed(() =>
-  routes.value.reduce<string | undefined>((active, item) => {
-    const path = item.target.path
-    const matches = route?.path === path || route?.path.startsWith(`${path.replace(/\/$/, '')}/`)
-    return matches && (!active || path.length > active.length) ? path : active
-  }, undefined)
-)
-const listClass = computed(() => ((props.variant ?? 'filled') === 'filled' ? 'rounded-xl border border-outline-variant bg-surface-container-low p-1' : 'rounded-lg bg-surface-container p-1'))
-const triggerClass = computed(() =>
-  (props.variant ?? 'filled') === 'filled'
-    ? 'rounded-lg px-3 py-1.5 hover:bg-primary/10 hover:text-primary active:bg-primary/20 data-[state=active]:bg-primary data-[state=active]:text-on-primary data-[state=active]:hover:bg-primary/90 data-[state=active]:active:bg-primary/80'
-    : 'rounded-md px-3 py-1.5 hover:bg-surface-container-high hover:text-on-surface data-[state=active]:bg-surface data-[state=active]:text-on-surface data-[state=active]:shadow-sm'
-)
-const orientationClass = computed(() => (props.orientation === 'vertical' ? 'w-full flex-col items-stretch overflow-y-auto' : 'w-fit flex-row items-center overflow-x-auto'))
-const itemClass = computed(() => [
-  triggerClass.value,
-  'inline-flex items-center gap-1.5 text-sm font-medium leading-5 text-on-surface-variant outline-none transition-colors m3-state-layer m3-focus-ring motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50',
-  props.orientation === 'vertical' ? 'w-full justify-start text-start' : 'min-w-max justify-center',
-])
+const tabs = computed(() => routed.value
+  ? routes.value
+  : sections.value.map((item, index) => ({ ...item, key: item.value, id: `${id}-tab-${index}`, controls: `${id}-panel-${index}` })))
+const active = computed(() => !routed.value
+  ? sections.value.findIndex((item) => item.value === props.modelValue)
+  : routes.value.reduce((best, { key }, index, items) => {
+      const matches = route?.path === key || route?.path.startsWith(`${key.replace(/\/$/, '')}/`)
+      return matches && (best < 0 || key.length > items[best].key.length) ? index : best
+    }, -1))
+
+function select(index: number) {
+  if (routed.value) return router?.push(routes.value[index].target)
+  emit('update:modelValue', sections.value[index].value)
+}
 </script>
 
 <template>
-  <nav v-if="routed && routes.length" :aria-label="props.label" :class="[listClass, orientationClass]" class="flex max-w-full gap-1">
-    <template v-for="item in routes" :key="item.target.path">
-      <span v-if="item.disabled" :class="itemClass" aria-disabled="true">
-        <Icon v-if="item.icon" :name="item.icon" size="base" />
-        <span>{{ item.label }}</span>
-      </span>
-      <RouterLink
-        v-else
-        :to="item.target"
-        :class="itemClass"
-        v-bind="{ 'data-state': item.target.path === activePath ? 'active' : 'inactive', 'aria-current': item.target.path === activePath ? 'page' : undefined }"
-      >
-        <Icon v-if="item.icon" :name="item.icon" size="base" />
-        <span>{{ item.label }}</span>
-      </RouterLink>
-    </template>
-  </nav>
-  <Tabs
-    v-else-if="!routed"
-    :model-value="props.modelValue ?? ''"
-    :variant="props.variant === 'tonal' ? 'secondary' : 'primary'"
-    :orientation="props.orientation ?? 'horizontal'"
-    @update:model-value="updateModelValue"
-  >
-    <TabsList v-bind="{ 'aria-label': props.label }" :class="[listClass, orientationClass, 'max-w-full gap-1']">
-      <TabsTrigger
-        v-for="item in localItems"
-        :key="item.value"
-        :value="item.value"
-        :disabled="item.disabled"
-        :class="[itemClass, 'min-h-0']"
-      >
-        <Icon v-if="item.icon" :name="item.icon" size="base" />
-        <span>{{ item.label }}</span>
-      </TabsTrigger>
-    </TabsList>
+  <div v-if="!routed || tabs.length" class="min-w-0 max-w-full">
+    <TabStrip :items="tabs" :label="label" :active="active" :select="select" :navigation="routed"
+      :compact="compact" :vertical="orientation === 'vertical'" :tonal="variant === 'tonal'" />
     <template v-if="$slots.panel">
-      <TabsContent v-for="item in localItems" :key="item.value" :value="item.value">
-        <slot name="panel" :item="item" />
-      </TabsContent>
+      <div v-for="(item, index) in sections" :id="`${id}-panel-${index}`" :key="item.value" role="tabpanel"
+        data-slot="tabs-content" :aria-labelledby="`${id}-tab-${index}`" :hidden="index !== active" tabindex="0">
+        <slot v-if="index === active" name="panel" :item="item" />
+      </div>
     </template>
-  </Tabs>
+  </div>
 </template>
