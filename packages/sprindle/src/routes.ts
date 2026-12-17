@@ -1,8 +1,8 @@
 import type { SQL, SQLWrapper } from 'drizzle-orm'
 import type { Context, MiddlewareHandler } from 'hono'
 import { z } from 'zod'
-import type { Entity, EntityCreateInput, EntityCreateOutput, EntitySchemas, EntitySelect, EntityUpdateInput, EntityUpdateOutput } from './entity.js'
-import { HttpError, unauthorized, validationError, type ErrorIssue } from './errors.js'
+import type { Entity, EntityCreateOutput, EntitySchemas, EntityUpdateOutput } from './entity.js'
+import { unauthorized, type ErrorIssue } from './errors.js'
 
 const SCOPE = Symbol.for('southneuhof.sprindle.scope')
 const ROUTE = Symbol.for('southneuhof.sprindle.route')
@@ -56,7 +56,6 @@ export type RouteArgs<TScope extends ScopeView = ScopeView, TState extends objec
   RequestArgs<TScope> & { state: TState }
 
 export type ValidationIssue = string | ErrorIssue
-
 export type BeforePatch<TState> = (
   Required<TState> extends { where: unknown[] }
     ? Omit<Partial<TState>, 'where'> & { where?: unknown }
@@ -130,7 +129,6 @@ export type ResourceAdapter = (entity: Entity, read?: ScopeReadConfig) => Resour
 type SelectInput<T> = T extends Entity ? z.input<T['schemas']['select']> : Record<string, unknown>
 export type EntityRecord<TScope extends ScopeView> = SelectInput<TScope['entity']>
 type PublicRecordInput<TScope extends ScopeView> = SelectInput<TScope['publicEntity']>
-type PublicRecord<TScope extends ScopeView> = EntitySelect<TScope['publicEntity']>
 
 export interface ScopeEnrich<TScope extends ScopeView, TSchema extends z.ZodType> {
   schema: TSchema
@@ -138,14 +136,13 @@ export interface ScopeEnrich<TScope extends ScopeView, TSchema extends z.ZodType
 }
 
 type ScopeState = Partial<UpdateState<unknown> & ListState>
-type ScopeLayer<TParent extends ScopeView, TContext extends object, TEntity, TIdentity> =
-  ScopeView<
-    MergeContext<TParent['context'], TContext>,
-    Override<TParent['entity'], TEntity>,
-    TParent['publicEntity'],
-    Override<TParent['identity'], TIdentity>,
-    TParent['params']
-  >
+type ScopeLayer<TParent extends ScopeView, TContext extends object, TEntity, TIdentity> = ScopeView<
+  MergeContext<TParent['context'], TContext>,
+  Override<TParent['entity'], TEntity>,
+  TParent['publicEntity'],
+  Override<TParent['identity'], TIdentity>,
+  TParent['params']
+>
 
 export interface ScopeConfig<
   TParent extends ScopeView = ScopeView,
@@ -197,22 +194,17 @@ export type DataWriteHook = (args: {
 
 export const httpMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
 export type HttpMethod = typeof httpMethods[number]
-type RouteKind = 'route' | 'list' | 'detail' | 'create' | 'update' | 'delete'
+type RouteKind = RuntimeRoute['kind']
 
-export interface FileRouteDefinition<TInput, TOutput, TKind extends RouteKind = 'route'> {
+export interface FileRouteDefinition<TKind extends RouteKind = 'route'> {
   readonly [ROUTE]: true
   readonly kind: TKind
-  readonly input?: TInput
-  readonly output?: TOutput
 }
 
 type Schema = z.ZodType | undefined
 type Parsed<TInput extends Schema, TQuery extends Schema> =
   (TInput extends z.ZodType ? { input: z.output<TInput> } : {}) &
   (TQuery extends z.ZodType ? { query: z.output<TQuery> } : {})
-type CustomInput<TInput extends Schema, TQuery extends Schema> = TInput extends z.ZodType
-  ? { json: z.input<TInput> } & (TQuery extends z.ZodType ? { query: z.input<TQuery> } : {})
-  : TQuery extends z.ZodType ? { query: z.input<TQuery> } : unknown
 
 interface ResponseDefinition {
   status?: number
@@ -238,18 +230,6 @@ type CustomConfig<TScope extends ScopeView, TState extends object, TOutput, TInp
     action: (args: RouteArgs<TScope, NoInfer<TState>> & Parsed<NoInfer<TInput>, NoInfer<TQuery>>) => Awaitable<TOutput>
   }
 
-export function defineRoute<
-  TScope extends ScopeView = ScopeView,
-  TState extends object = {},
-  TOutput = unknown,
-  TInput extends Schema = undefined,
-  TQuery extends Schema = undefined,
->(
-  config: CustomConfig<TScope, TState, TOutput, TInput, TQuery>,
-): FileRouteDefinition<CustomInput<TInput, TQuery>, Awaited<TOutput>> {
-  return makeRoute('route', config)
-}
-
 export interface ListPolicy {
   defaultSort?: string
   defaultOrder?: 'asc' | 'desc'
@@ -258,74 +238,62 @@ export interface ListPolicy {
 
 type ListSchema = z.ZodType<ParsedListQuery>
 type ListQuery<TSchema> = TSchema extends ListSchema ? z.output<TSchema> : ParsedListQuery
-type ListInput<TSchema> = TSchema extends ListSchema ? { query: z.input<TSchema> } : unknown
 export const listMetaSchema = z.object({
   page: z.number().int().min(1),
   pageSize: z.number().int().min(1).max(200),
   total: z.number().int().nonnegative(),
 })
 
-type ListResponse<T> = { data: T[]; meta: z.output<typeof listMetaSchema>; context?: Record<string, unknown> }
-type DataResponse<T> = { data: T }
-
+type OperationConfig<TScope extends ScopeView, TState extends object, TRun> =
+  Pipeline<TScope, TState> & RouteMetadata & { run?: (args: RouteArgs<TScope, TState>) => Awaitable<TRun> }
 type ResourceConfig<TScope extends ScopeView, TState extends object, TRun, TPublic> =
-  Pipeline<TScope, TState> & RouteMetadata & {
-    run?: (args: RouteArgs<TScope, TState>) => Awaitable<TRun>
+  OperationConfig<TScope, TState, TRun> & {
     enrich?: (record: TPublic, args: RouteArgs<TScope, TState>) => Awaitable<TPublic | void>
   }
-
+type HasParam<TScope extends ScopeView> = { param?: keyof TScope['params'] & string }
 type ListConfig<TScope extends ScopeView, TSchema extends ListSchema | undefined> =
   ResourceConfig<TScope, ListState<ListQuery<NoInfer<TSchema>>>, ListResult<EntityRecord<TScope>>, PublicRecordInput<TScope>[]> &
   { query?: TSchema | ListPolicy }
-type HasParam<TScope extends ScopeView> = { param?: keyof TScope['params'] & string }
 type DetailConfig<TScope extends ScopeView> =
   ResourceConfig<TScope, DetailState, EntityRecord<TScope> | null | undefined, PublicRecordInput<TScope>> & HasParam<TScope>
 type CreateConfig<TScope extends ScopeView> =
   ResourceConfig<TScope, CreateState<EntityCreateOutput<TScope['entity']>>, EntityRecord<TScope>, PublicRecordInput<TScope>>
 type UpdateConfig<TScope extends ScopeView> =
   ResourceConfig<TScope, UpdateState<EntityUpdateOutput<TScope['entity']>>, EntityRecord<TScope> | null | undefined, PublicRecordInput<TScope>> & HasParam<TScope>
-type DeleteConfig<TScope extends ScopeView> = Pipeline<TScope, DeleteState> & RouteMetadata & HasParam<TScope> &
-  { run?: (args: RouteArgs<TScope, DeleteState>) => Awaitable<boolean | void> }
+type DeleteConfig<TScope extends ScopeView> = OperationConfig<TScope, DeleteState, boolean | void> & HasParam<TScope>
 
-function makeRoute<TKind extends RouteKind>(kind: TKind, config: object): FileRouteDefinition<never, never, TKind> {
-  const route = { [ROUTE]: true as const, kind, config }
-  return route
+const makeRoute = <TKind extends RouteKind>(kind: TKind, config: object): FileRouteDefinition<TKind> => ({ [ROUTE]: true as const, kind, config }) as FileRouteDefinition<TKind>
+
+export function defineRoute<
+  TScope extends ScopeView = ScopeView,
+  TState extends object = {},
+  TOutput = unknown,
+  TInput extends Schema = undefined,
+  TQuery extends Schema = undefined,
+>(config: CustomConfig<TScope, TState, TOutput, TInput, TQuery>): FileRouteDefinition<'route'> {
+  return makeRoute('route', config)
 }
 
-export function list<TScope extends ScopeView = ScopeView, TSchema extends ListSchema | undefined = undefined>(
-  config: ListConfig<TScope, TSchema> = {},
-): FileRouteDefinition<ListInput<TSchema>, ListResponse<PublicRecord<TScope>>, 'list'> {
+export function list<TScope extends ScopeView = ScopeView, TSchema extends ListSchema | undefined = undefined>(config: ListConfig<TScope, TSchema> = {}): FileRouteDefinition<'list'> {
   return makeRoute('list', config)
 }
-
-export function detail<TScope extends ScopeView = ScopeView>(
-  config: DetailConfig<TScope> = {},
-): FileRouteDefinition<unknown, DataResponse<PublicRecord<TScope>>, 'detail'> {
+export function detail<TScope extends ScopeView = ScopeView>(config: DetailConfig<TScope> = {}): FileRouteDefinition<'detail'> {
   return makeRoute('detail', config)
 }
-
-export function create<TScope extends ScopeView = ScopeView>(
-  config: CreateConfig<TScope> = {},
-): FileRouteDefinition<EntityCreateInput<TScope['entity']>, DataResponse<PublicRecord<TScope>>, 'create'> {
+export function create<TScope extends ScopeView = ScopeView>(config: CreateConfig<TScope> = {}): FileRouteDefinition<'create'> {
   return makeRoute('create', config)
 }
-
-export function update<TScope extends ScopeView = ScopeView>(
-  config: UpdateConfig<TScope> = {},
-): FileRouteDefinition<EntityUpdateInput<TScope['entity']>, DataResponse<PublicRecord<TScope>>, 'update'> {
+export function update<TScope extends ScopeView = ScopeView>(config: UpdateConfig<TScope> = {}): FileRouteDefinition<'update'> {
   return makeRoute('update', config)
 }
-
-export function deleteRoute<TScope extends ScopeView = ScopeView>(
-  config: DeleteConfig<TScope> = {},
-): FileRouteDefinition<unknown, { ok: true }, 'delete'> {
+export function deleteRoute<TScope extends ScopeView = ScopeView>(config: DeleteConfig<TScope> = {}): FileRouteDefinition<'delete'> {
   return makeRoute('delete', config)
 }
 
 interface ScopedConstructors<TScope extends ScopeView> {
   defineRoute: <TState extends object = {}, TOutput = unknown, TInput extends Schema = undefined, TQuery extends Schema = undefined>(
     config: CustomConfig<TScope, TState, TOutput, TInput, TQuery>,
-  ) => FileRouteDefinition<CustomInput<TInput, TQuery>, Awaited<TOutput>>
+  ) => FileRouteDefinition<'route'>
   defineScope: <
     TContext extends object = {},
     TEntity extends Entity = never,
@@ -335,9 +303,7 @@ interface ScopedConstructors<TScope extends ScopeView> {
   >(
     config: ScopeConfig<TScope, TContext, TEntity, TSchema, TIdentity, TQuery>,
   ) => ReturnType<typeof defineScope<TScope, TContext, TEntity, TSchema, TIdentity, TQuery>>
-  list: <TSchema extends ListSchema | undefined = undefined>(
-    config?: ListConfig<TScope, TSchema>,
-  ) => FileRouteDefinition<ListInput<TSchema>, ListResponse<PublicRecord<TScope>>, 'list'>
+  list: <TSchema extends ListSchema | undefined = undefined>(config?: ListConfig<TScope, TSchema>) => FileRouteDefinition<'list'>
   detail: typeof detail<TScope>
   create: typeof create<TScope>
   update: typeof update<TScope>
@@ -354,57 +320,19 @@ export function authenticated() {
   }
 }
 
-type FoldScopes<TScopes> = TScopes extends readonly [infer TFirst extends ScopeType, ...infer TRest]
-  ? MergeScopes<View<TFirst>, FoldScopes<TRest>>
-  : ScopeView<{}, never, never, never>
-
-type ResourceDefinition<TScope extends ScopeView, TInput, TKind extends RouteKind> = FileRouteDefinition<
-  TKind extends 'create' ? EntityCreateInput<TScope['entity']> :
-  TKind extends 'update' ? EntityUpdateInput<TScope['entity']> : TInput,
-  TKind extends 'list' ? ListResponse<PublicRecord<TScope>> :
-  TKind extends 'delete' ? { ok: true } : DataResponse<PublicRecord<TScope>>,
-  TKind
->
-
-type ContractEntry<TEntry> = TEntry extends { httpPath: infer TPath extends string; scopes: infer TScopes; handlers: infer THandlers }
-  ? {
-    [TMethod in keyof THandlers & HttpMethod]: THandlers[TMethod] extends FileRouteDefinition<infer TInput, unknown, infer TKind>
-      ? {
-        path: TPath
-        method: Lowercase<TMethod>
-        definition: TKind extends 'route' ? THandlers[TMethod] : ResourceDefinition<FoldScopes<TScopes>, TInput, TKind>
-      }
-      : never
-  }[keyof THandlers & HttpMethod]
-  : never
-
-export type InferRouteContract<TManifest extends readonly unknown[]> = ContractEntry<TManifest[number]>
-
 export type RuntimeScope = ScopeView<Record<string, unknown>>
 type RuntimeParsed = { input?: unknown; query?: unknown }
 export type RuntimePipeline = Pipeline<RuntimeScope, object, RuntimeParsed>
 export type RuntimeArgs = RouteArgs<RuntimeScope, object> & RuntimeParsed
-
-export type RuntimeScopeConfig = RuntimePipeline & {
-  context?: (args: RequestArgs<RuntimeScope>) => Awaitable<object>
-  identity?: (args: RequestArgs<RuntimeScope>) => Awaitable<unknown>
-  entity?: Entity
-  read?: ScopeReadConfig
-  source?: ResourceOperations
-  enrich?: { schema: z.ZodType; run: (record: unknown, args: RequestArgs<RuntimeScope>) => Awaitable<unknown> }
-}
-
-type RuntimeResourceConfig<TRecord, TRun = unknown> = RuntimePipeline & RouteMetadata & {
-  run?: (args: RuntimeArgs) => Awaitable<TRun>
-  enrich?: (record: TRecord, args: RuntimeArgs) => Awaitable<TRecord | void>
-}
+export type RuntimeScopeConfig = RuntimePipeline &
+  Omit<ScopeConfig<RuntimeScope, object, Entity, z.ZodType, unknown>, keyof RuntimePipeline>
 
 export type RuntimeRoute =
   | { kind: 'route'; config: CustomConfig<RuntimeScope, object, unknown, Schema, Schema> }
-  | { kind: 'list'; config: RuntimeResourceConfig<unknown[], ListResult> & { query?: ListSchema | ListPolicy } }
-  | { kind: 'create'; config: RuntimeResourceConfig<unknown> }
-  | { kind: 'detail' | 'update'; config: RuntimeResourceConfig<unknown> & { param?: string } }
-  | { kind: 'delete'; config: RuntimePipeline & RouteMetadata & { param?: string; run?: (args: RuntimeArgs) => Awaitable<boolean | void> } }
+  | { kind: 'list'; config: ResourceConfig<RuntimeScope, object, ListResult, unknown[]> & { query?: ListSchema | ListPolicy } }
+  | { kind: 'create'; config: ResourceConfig<RuntimeScope, object, unknown, unknown> }
+  | { kind: 'detail' | 'update'; config: ResourceConfig<RuntimeScope, object, unknown, unknown> & HasParam<RuntimeScope> }
+  | { kind: 'delete'; config: OperationConfig<RuntimeScope, object, boolean | void> & HasParam<RuntimeScope> }
 
 export function isScopeDefinition(value: unknown): value is { config: RuntimeScopeConfig } {
   return typeof value === 'object' && value !== null && SCOPE in value && value[SCOPE] === true
@@ -414,21 +342,24 @@ export function isRouteDefinition(value: unknown): value is RuntimeRoute {
   return typeof value === 'object' && value !== null && ROUTE in value && value[ROUTE] === true
 }
 
-export function resolveListQuery(query?: ListPolicy | ListSchema, inherited?: ListSchema): {
-  schemas: [ListSchema, ...z.ZodType<Record<string, unknown>>[]]
+export function resolveListQuery(query?: ListPolicy | ListSchema, read?: ScopeReadConfig): {
+  schemas: [ListSchema] | [ListSchema, z.ZodType<Record<string, unknown>>]
   defaults?: { sort?: string; order?: 'asc' | 'desc' }
+  defaultSortOrder?: 'asc' | 'desc'
 } {
-  if (query instanceof z.ZodType) return { schemas: inherited ? [inherited, query] : [query] }
-  if (!query) return { schemas: [inherited ?? listQuerySchema] }
-
+  const inherited = read?.query
+  const defaultSortOrder = read?.defaultSort?.order
+  if (query instanceof z.ZodType) return { schemas: inherited ? [inherited, query] : [query], defaultSortOrder }
+  const base = inherited ?? listQuerySchema
+  if (!query) return { schemas: [base], defaultSortOrder }
   const defaults = {
     ...(query.defaultSort === undefined ? {} : { sort: query.defaultSort }),
     ...(query.defaultOrder === undefined ? {} : { order: query.defaultOrder }),
   }
-  const filters = z.object(Object.fromEntries(Object.entries(query.enumFilters ?? {})
+  const filters = Object.entries(query.enumFilters ?? {})
     .filter(([key]) => !Object.hasOwn(baseListQueryShape, key))
-    .map(([key, values]) => [key, z.enum(values).optional()])))
-  return { schemas: [inherited ?? listQuerySchema, filters], defaults }
+    .map(([key, values]) => [key, z.enum(values).optional()])
+  return { schemas: filters.length ? [base, z.object(Object.fromEntries(filters))] : [base], defaults, defaultSortOrder }
 }
 
 export function resolveResponse(route: RuntimeRoute) {
@@ -437,78 +368,6 @@ export function resolveResponse(route: RuntimeRoute) {
   return { ...declared, status: declared?.status ?? (route.kind === 'create' ? 201 : 200) }
 }
 
-function hooks<T>(value: Hooks<T> | undefined): readonly T[] {
-  if (value === undefined) return []
-  return isHookArray(value) ? value : [value]
-}
-
-function isHookArray<T>(value: Hooks<T>): value is readonly T[] {
-  return Array.isArray(value)
-}
-
-function normalizeIssues(issues: Issues): ErrorIssue[] {
-  return [issues].flat().map((issue) => typeof issue === 'string' ? { path: [], message: issue } : issue)
-}
-
-export async function runBefore(pipeline: RuntimePipeline, args: RuntimeArgs, resource: boolean) {
-  const { state } = args
-  for (const hook of hooks(pipeline.before)) {
-    const patch = await hook(args)
-    if (!patch) continue
-    const next = { ...patch }
-    if (resource && 'where' in state && Array.isArray(state.where) && 'where' in next) {
-      next.where = next.where == null ? state.where : [...state.where, ...[next.where].flat()]
-    }
-    if (resource && 'values' in state && 'values' in next) {
-      next.values = Object.assign({}, state.values, next.values)
-    }
-    Object.assign(state, next)
-  }
-}
-
-export async function runAuthorize(pipeline: RuntimePipeline, args: RequestArgs<RuntimeScope>) {
-  for (const hook of hooks(pipeline.authorize)) {
-    const result = await hook(args)
-    if (result instanceof Response) return result
-    if (result) throw new HttpError(403, 'forbidden', { issues: normalizeIssues(result) })
-  }
-}
-
-export async function runValidate(pipeline: RuntimePipeline, args: RuntimeArgs) {
-  for (const hook of hooks(pipeline.validate)) {
-    const result = await hook(args)
-    if (result) throw validationError(normalizeIssues(result))
-  }
-}
-
-export async function runAfter(pipeline: RuntimePipeline, args: RuntimeArgs, response: Response) {
-  for (const hook of hooks(pipeline.after)) {
-    response = await hook({ ...args, response }) ?? response
-  }
-  return response
-}
-
-export async function runError(pipeline: RuntimePipeline, args: RequestArgs<RuntimeScope> & RuntimeParsed & { state?: object; error: unknown }) {
-  for (const hook of hooks(pipeline.error)) {
-    const response = await hook(args)
-    if (response) return response
-  }
-}
-
-export function isPathParameter(name: string) {
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
-}
-
-export function isStaticSegment(segment: string) {
-  return /^[^/:*{}[\]?#\\]+$/.test(segment) && segment !== '.' && segment !== '..'
-}
-
-export function compareRoutePaths(left: string, right: string) {
-  const a = left.split('/')
-  const b = right.split('/')
-  for (let index = 0; index < Math.min(a.length, b.length); index++) {
-    const difference = Number(a[index].startsWith(':')) - Number(b[index].startsWith(':'))
-    if (difference) return difference
-  }
-  return b.length - a.length || (left < right ? -1 : Number(left > right))
+export function isBodylessStatus(status: number): status is 204 | 205 | 304 {
+  return status === 204 || status === 205 || status === 304
 }
