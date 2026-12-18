@@ -118,7 +118,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateScrollFades))
               :href="href"
               :variant="isActiveRoute(module.name, module.directRoute.name, module.directRoute.to) ? 'tonal' : 'text'"
               v-bind="{ 'aria-current': isActiveRoute(module.name, module.directRoute.name, module.directRoute.to) ? (route.name === module.directRoute.name ? 'page' : 'location') : undefined }"
-              class="w-full justify-start"
+              class="navigation-link w-full justify-start"
               @click="navigate"
             >
               <template #leading><Icon :name="module.directRoute.icon" /></template>
@@ -148,7 +148,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateScrollFades))
                       :href="href"
                       :variant="isActiveRoute(module.name, entry.name, entry.to) ? 'tonal' : 'text'"
                       v-bind="{ 'aria-current': isActiveRoute(module.name, entry.name, entry.to) ? (route.name === entry.name ? 'page' : 'location') : undefined }"
-                      class="ml-3 w-[calc(100%-0.75rem)] justify-start"
+                      class="navigation-link ml-3 w-[calc(100%-0.75rem)] justify-start"
                       @click="navigate"
                     >
                       <template #leading><Icon :name="entry.icon" /></template>
@@ -208,5 +208,29 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateScrollFades))
   .sidebar-collapse-leave-active {
     transition-duration: 0.01ms;
   }
+}
+</style>
+
+<style>
+@property --navigation-link-bg {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+.navigation-link {
+  --navigation-link-bg: transparent;
+  background-color: var(--navigation-link-bg);
+  transition:
+    border-radius var(--m3-action-spatial),
+    padding-inline var(--m3-action-spatial),
+    --navigation-link-bg var(--m3-action-effects),
+    border-color var(--m3-action-effects),
+    color var(--m3-action-effects),
+    box-shadow var(--m3-action-effects);
+}
+
+.navigation-link[data-variant='tonal'] {
+  --navigation-link-bg: var(--md-sys-color-secondary-container);
 }
 </style>

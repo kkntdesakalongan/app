@@ -6,6 +6,7 @@ import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import VueRouter from 'vue-router/vite'
 import { viteApiSync } from './scripts/vite-api-sync.mjs'
+import { vitePrecompress } from './scripts/vite-precompress.mjs'
 import { fileRouteOptions } from './src/router/file-routing/options'
 
 const legacyLoomColors: Plugin = {
@@ -94,6 +95,7 @@ export default defineConfig(async ({ command, mode }) => {
           defineModel: true,
         },
       }),
+      !isTest && vitePrecompress(),
     ],
     build: {
       modulePreload: {
@@ -114,7 +116,11 @@ export default defineConfig(async ({ command, mode }) => {
           codeSplitting: {
             groups: [
               { name: 'vendor', test: /\/node_modules\/(?:@vue\/|vue\/|vue-router\/|pinia\/|tailwind-merge\/)/ },
-              { name: 'startup', tags: ['$initial'], includeDependenciesRecursively: false },
+              {
+                name: 'app-core',
+                tags: ['$initial'],
+                test: /\/(?:node_modules\/|packages\/(?:loom|spool)\/src\/|apps\/web\/src\/(?!main\.ts$|App\.vue(?:\?|$)|router\/index\.ts$|framework\/authenticated\.ts$|routes\/\(authenticated\)\/authenticated\.layout\.vue(?:\?|$)))/,
+              },
               {
                 name: 'spool-renderers',
                 test: /\/packages\/spool\/src\/(?:workbook|(?:vue\/)?document)\.ts$/,
@@ -128,6 +134,10 @@ export default defineConfig(async ({ command, mode }) => {
                 name: 'loom-list',
                 test: /\/packages\/loom\/src\/components\/views\/ListView\.vue(?:\?|$)/,
               },
+              {
+                name: 'loom-form',
+                test: /\/packages\/loom\/src\/components\/(?:views\/FormView\.vue|core\/Form\.vue|core\/FormRendering\.vue|inputs\/useOptionSource\.ts)(?:\?|$)/,
+              },
             ],
           },
         },
@@ -139,6 +149,7 @@ export default defineConfig(async ({ command, mode }) => {
     resolve: {
       dedupe: ['vue', 'vue-router'],
       alias: [
+        ...(!isTest ? [{ find: /^vue$/, replacement: 'vue/dist/vue.runtime.esm-bundler.js' }] : []),
         { find: /^exceljs$/, replacement: 'exceljs/dist/exceljs.bare.min.js' },
         {
           find: '@',
