@@ -181,16 +181,171 @@ export const gisFeatureCollectionSchema = z.object({
     .min(1)
     .max(100000),
 });
+export type GisDatasetKind = "vector" | "tiles";
+export const gisVectorExtensions = [".geojson", ".json", ".gpkg", ".zip"] as const;
+export const gisTileExtensions = [".pmtiles"] as const;
+
+export interface GisColumnMappingField {
+  key: string;
+  label: string;
+  required: boolean;
+  defaults: readonly string[];
+}
+
+export const evacuationDefaultTables = {
+  "longsor-tes": "rute_titik longsor ke tes",
+  "tes-tea": "rute_tes ke_tea",
+  tes: "titik_evakuasi_sementara",
+  tea: "master poin TEA",
+} as const;
+
+export const evacuationLayerLabels = {
+  "longsor-tes": "Lapisan rute longsor ke TES",
+  "tes-tea": "Lapisan rute TES ke TEA",
+  tes: "Lapisan titik TES",
+  tea: "Lapisan titik TEA",
+} as const;
+
+const progeoColumnMappings: Record<ProgeoCode, readonly GisColumnMappingField[]> = {
+  "dusun-demografi": [
+    { key: "Id", label: "ID Dusun", required: true, defaults: ["Id"] },
+    { key: "NAMA DUSUN", label: "Nama dusun", required: true, defaults: ["NAMA DUSUN"] },
+    { key: "RW", label: "RW", required: true, defaults: ["RW"] },
+    { key: "KK", label: "Jumlah KK", required: true, defaults: ["KK"] },
+    { key: "PENDUDUK", label: "Jumlah penduduk", required: true, defaults: ["PENDUDUK"] },
+    { key: "KEPADATAN", label: "Kepadatan penduduk", required: true, defaults: ["KEPADATAN"] },
+    { key: "PEN MISKIN", label: "Penduduk miskin", required: true, defaults: ["PEN MISKIN"] },
+    { key: "BALITA", label: "Balita", required: true, defaults: ["BALITA"] },
+    { key: "LANSIA", label: "Lansia", required: true, defaults: ["LANSIA"] },
+    { key: "DISABILITA", label: "Disabilitas", required: true, defaults: ["DISABILITA"] },
+    { key: "IBU HAMIL", label: "Ibu hamil", required: true, defaults: ["IBU HAMIL"] },
+    { key: "PEN LAKI", label: "Penduduk laki-laki", required: true, defaults: ["PEN LAKI"] },
+    { key: "PEN WANITA", label: "Penduduk perempuan", required: true, defaults: ["PEN WANITA"] },
+  ],
+  "dusun-komoditas": [
+    { key: "Id", label: "ID Dusun", required: true, defaults: ["Id"] },
+    { key: "NAMA DUSUN", label: "Nama dusun", required: true, defaults: ["NAMA DUSUN"] },
+    { key: "BUAH", label: "Komoditas buah", required: true, defaults: ["BUAH"] },
+  ],
+  posyandu: [
+    { key: "NO", label: "Nomor", required: true, defaults: ["NO"] },
+    { key: "Nama", label: "Nama posyandu", required: true, defaults: ["Nama"] },
+    { key: "Dusun", label: "Dusun", required: true, defaults: ["Dusun"] },
+    { key: "Northing", label: "Northing", required: true, defaults: ["Northing"] },
+    { key: "Easting", label: "Easting", required: true, defaults: ["Easting"] },
+  ],
+  puskesmas: [
+    { key: "NO", label: "Status / nomor", required: true, defaults: ["NO"] },
+    { key: "Nama", label: "Nama puskesmas", required: true, defaults: ["Nama"] },
+    { key: "Northing", label: "Northing", required: true, defaults: ["Northing"] },
+    { key: "Easting", label: "Easting", required: true, defaults: ["Easting"] },
+  ],
+};
+
+export function gisDatasetKind(code: GisDatasetCode): GisDatasetKind {
+  return isGisTileDataset(code) ? "tiles" : "vector";
+}
+
+export function gisAcceptedExtensions(code: GisDatasetCode): readonly string[] {
+  return isGisTileDataset(code) ? gisTileExtensions : gisVectorExtensions;
+}
+
+export function gisDefaultLayerName(code: GisDatasetCode): string | undefined {
+  const vulnerability = vulnerabilityDatasets.find((dataset) => dataset.code === code);
+  if (vulnerability) return vulnerability.shapefile;
+  const supporting = evacuationSupportingDatasets.find((dataset) => dataset.code === code);
+  if (supporting) return supporting.table;
+  return undefined;
+}
+
+export function gisColumnMappings(code: GisDatasetCode, multiLayerEvacuation = false): readonly GisColumnMappingField[] {
+  if (isGisTileDataset(code)) return [];
+  if (isProgeoDataset(code)) return progeoColumnMappings[code];
+  const vulnerability = vulnerabilityDatasets.find((dataset) => dataset.code === code);
+  if (vulnerability) {
+    return [
+      { key: "vulnerabilityClass", label: "Kelas kerentanan", required: true, defaults: [vulnerability.classField, "vulnerabilityClass", "KELAS", "SKOR"] },
+      {
+        key: "name",
+        label: "Nama / keterangan",
+        required: false,
+        defaults: "nameField" in vulnerability ? [vulnerability.nameField, "name"] : ["name"],
+      },
+    ];
+  }
+  const supporting = evacuationSupportingDatasets.find((dataset) => dataset.code === code);
+  if (supporting) {
+    return [
+      {
+        key: "name",
+        label: "Nama / keterangan",
+        required: false,
+        defaults: "nameField" in supporting ? [supporting.nameField, "name"] : ["name", "nama"],
+      },
+    ];
+  }
+  switch (code) {
+    case "bahaya":
+      return [{ key: "hazardClass", label: "Kelas bahaya", required: true, defaults: ["KELAS_3", "hazardClass", "KELAS"] }];
+    case "kapasitas":
+      return [
+        { key: "name", label: "Nama dusun", required: false, defaults: ["NAMA DUSUN", "name"] },
+        { key: "capacityClass", label: "Kelas kapasitas", required: true, defaults: ["KELAS_CAPA", "capacityClass"] },
+        { key: "capacityScore", label: "Skor kapasitas", required: true, defaults: ["S_Capacity", "capacityScore"] },
+      ];
+    case "keterpaparan":
+      return [
+        { key: "landUse", label: "Penggunaan lahan", required: true, defaults: ["KELAS", "landUse"] },
+        { key: "estimatedPopulation", label: "Estimasi penduduk", required: true, defaults: ["p", "estimatedPopulation"] },
+      ];
+    case "area-longsor":
+      return [
+        { key: "location", label: "Lokasi", required: true, defaults: ["lokasi", "location"] },
+        { key: "areaM2", label: "Luas (m²)", required: true, defaults: ["luas_m2", "areaM2"] },
+      ];
+    case "area-terdampak":
+    case "persil-tanah":
+      return [
+        { key: "parcelId", label: "NIB / ID persil", required: true, defaults: ["NIB", "parcelId"] },
+        { key: "landUse", label: "Penggunaan lahan", required: true, defaults: ["PENGGUNAAN", "landUse"] },
+      ];
+    case "jalur-evakuasi":
+      return multiLayerEvacuation
+        ? [{ key: "name", label: "Nama", required: false, defaults: ["nama", "name"] }]
+        : [
+            { key: "kind", label: "Jenis rute / titik", required: true, defaults: ["kind"] },
+            { key: "name", label: "Nama", required: false, defaults: ["nama", "name"] },
+          ];
+    default:
+      return [];
+  }
+}
+
 export const gisUpdateSchema = z.object({
   filename: z.string().trim().min(1).max(255),
   data: gisFeatureCollectionSchema,
 });
-export const gisCompressedUpdateSchema = gisUpdateSchema.pick({ filename: true }).extend({ gzipBase64: z.string().min(1) });
+export const gisSourceFilenameSchema = z.strictObject({
+  filename: z.string().trim().min(1).max(255).regex(/^[^/\\]+\.(?:geojson|json|gpkg|zip|pmtiles)$/i, "Pilih berkas GIS yang didukung."),
+});
+export const gisVectorFilenameSchema = z.strictObject({
+  filename: z.string().trim().min(1).max(255).regex(/^[^/\\]+\.(?:geojson|json|gpkg|zip)$/i, "Pilih berkas GeoJSON, GeoPackage, atau ZIP shapefile."),
+});
 export const gisTileFilenameSchema = z.strictObject({
   filename: z.string().trim().min(1).max(255).regex(/^[^/\\]+\.pmtiles$/i, "Pilih berkas .pmtiles."),
 });
-export const gisTileUpdateSchema = gisTileFilenameSchema.extend({ tileKey: z.string().min(1) });
-export const gisUploadSchema = z.union([gisUpdateSchema, gisCompressedUpdateSchema, gisTileUpdateSchema]);
+export const gisVectorUpdateSchema = gisVectorFilenameSchema.extend({
+  sourceKey: z.string().min(1),
+  data: gisFeatureCollectionSchema,
+});
+export const gisCompressedUpdateSchema = gisVectorFilenameSchema.extend({
+  sourceKey: z.string().min(1),
+  gzipBase64: z.string().min(1),
+});
+export const gisTileUpdateSchema = gisTileFilenameSchema.extend({
+  sourceKey: z.string().min(1),
+});
+export const gisUploadSchema = z.union([gisVectorUpdateSchema, gisCompressedUpdateSchema, gisTileUpdateSchema]);
 export const gisMaxUploadBytes = 25 * 1024 * 1024;
 export type GisFeatureCollection = z.infer<typeof gisFeatureCollectionSchema>;
 

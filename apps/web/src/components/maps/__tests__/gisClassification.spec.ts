@@ -1,18 +1,19 @@
 import { expect, it } from 'vitest'
 import { gisTileMetadataSchema } from '@kalongan/gis'
-import { convertGisBytes } from '../gisConversionCore'
+import { buildGisCollection, convertGisBytes, inspectGisBytes, inspectParsedGis, type ParsedGisFile } from '../gisConversionCore'
 import { cropFilter, gisLegend, gisStyle } from '../gisStyles'
 
-const geometry = {
-  type: 'Polygon',
-  coordinates: [
-    [
-      [110, -7],
-      [111, -7],
-      [111, -8],
-      [110, -7],
-    ],
+const coordinates: [number, number][][] = [
+  [
+    [110, -7],
+    [111, -7],
+    [111, -8],
+    [110, -7],
   ],
+]
+const geometry = {
+  type: 'Polygon' as const,
+  coordinates,
 }
 
 it('keeps missing capacity separate from low capacity and strips unrelated source fields', async () => {
@@ -57,4 +58,72 @@ it('separates fields and plantations while keeping their original land-use color
     expect(gisLegend(id)).toEqual(visible.map((feature) => ({ label: feature.properties.landUse, color: gisStyle('penggunaan-lahan', feature).color })))
     for (const feature of visible) expect(gisStyle(id, feature).color).toBe(gisStyle('penggunaan-lahan', feature).color)
   }
+})
+
+it('auto-detects recognized raw GIS columns in GeoJSON and allows overriding renamed columns', async () => {
+  const rawBytes = new TextEncoder().encode(
+    JSON.stringify({
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', geometry, properties: { KELAS_3: 'TINGGI', extra: 'ignore' } }],
+    })
+  )
+  const inspected = await inspectGisBytes(rawBytes.buffer, 'bahaya.geojson', 'bahaya', '')
+  expect(inspected.defaultColumns).toEqual({ hazardClass: 'KELAS_3' })
+  const converted = await convertGisBytes(rawBytes.buffer, 'bahaya.geojson', 'bahaya', '')
+  expect(converted.features[0]?.properties).toEqual({ hazardClass: 'TINGGI' })
+
+  const renamedBytes = new TextEncoder().encode(
+    JSON.stringify({
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', geometry, properties: { kelas_baru: 2 } },
+        { type: 'Feature', geometry, properties: { kelas_baru: 'rendah' } },
+      ],
+    })
+  )
+  const renamedInspection = await inspectGisBytes(renamedBytes.buffer, 'bahaya-baru.geojson', 'bahaya', '')
+  expect(renamedInspection.defaultColumns).toEqual({ hazardClass: null })
+  const overridden = await convertGisBytes(renamedBytes.buffer, 'bahaya-baru.geojson', 'bahaya', '', {
+    columns: { hazardClass: 'kelas_baru' },
+  })
+  expect(overridden.features.map((feature) => feature.properties)).toEqual([{ hazardClass: 'SEDANG' }, { hazardClass: 'RENDAH' }])
+})
+
+it('defaults to the recognized layer in multi-layer sources and supports layer and column overrides', () => {
+  const parsed: ParsedGisFile = {
+    filename: 'kerentanan.zip',
+    layers: [
+      {
+        name: 'RUMAH',
+        columns: ['KELAS'],
+        features: [{ geometry: { type: 'Polygon', coordinates: geometry.coordinates }, properties: { KELAS: 'RENDAH' } }],
+      },
+      {
+        name: 'FASKES',
+        columns: ['KELAS', 'Keterangan'],
+        features: [{ geometry: { type: 'Polygon', coordinates: geometry.coordinates }, properties: { KELAS: 'TINGGI', Keterangan: 'Klinik A' } }],
+      },
+      {
+        name: 'FASKES_REVISI',
+        columns: ['skor_baru', 'label_baru'],
+        features: [{ geometry: { type: 'Polygon', coordinates: geometry.coordinates }, properties: { skor_baru: 2, label_baru: 'Klinik B' } }],
+      },
+    ],
+  }
+  const inspected = inspectParsedGis(parsed, 'fasilitas-kesehatan')
+  expect(inspected.defaultLayer).toBe('FASKES')
+  expect(inspected.defaultColumns).toEqual({ vulnerabilityClass: 'KELAS', name: 'Keterangan' })
+  expect(buildGisCollection(parsed, 'fasilitas-kesehatan').features[0]?.properties).toEqual({
+    vulnerabilityClass: 'TINGGI',
+    name: 'Klinik A',
+  })
+  expect(
+    buildGisCollection(parsed, 'fasilitas-kesehatan', {
+      layer: 'FASKES_REVISI',
+      columns: { vulnerabilityClass: 'skor_baru', name: 'label_baru' },
+    }).features[0]?.properties
+  ).toEqual({
+    vulnerabilityClass: 'SEDANG',
+    name: 'Klinik B',
+  })
 })

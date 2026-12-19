@@ -6,10 +6,18 @@ import { z } from "zod/v4";
 import { getDb } from "../../../../../db";
 import { requireOrgIdentity, requirePermission } from "../../../../../identity";
 import { putObject, deleteObject } from "../../../../../storage/s3";
-import { prepareTileArchive } from "../../../../../gis/tiles";
+import { prepareTileArchive, prepareVectorSource } from "../../../../../gis/tiles";
 import { gisRecord } from "../../../../../gis/records";
 import { gisData } from "../../gis-data.table";
-import { gisCodeSchema, gisDatasetProperties, gisFeatureCollectionSchema, gisMaxUploadBytes, gisUploadSchema, isGisTileDataset, type GisDatasetCode } from "@kalongan/gis";
+import {
+  gisCodeSchema,
+  gisDatasetProperties,
+  gisFeatureCollectionSchema,
+  gisMaxUploadBytes,
+  gisUploadSchema,
+  isGisTileDataset,
+  type GisDatasetCode,
+} from "@kalongan/gis";
 import { gisDataSelectSchema } from "../../schema";
 
 function readCompressedGis(gzipBase64: string) {
@@ -23,11 +31,23 @@ function readCompressedGis(gzipBase64: string) {
   return gisFeatureCollectionSchema.parse(data);
 }
 
-async function prepareGeoJson(code: GisDatasetCode, body: Exclude<z.output<typeof gisUploadSchema>, { tileKey: string }>) {
-  const input = gisDatasetProperties(code).parse("gzipBase64" in body ? { filename: body.filename, data: readCompressedGis(body.gzipBase64) } : body);
-  const key = `gis/${code}/${randomUUID()}.geojson`;
-  await putObject(key, new TextEncoder().encode(JSON.stringify(input.data)), "application/geo+json");
-  return { key, filename: input.filename, featureCount: input.data.features.length };
+async function prepareGeoJson(
+  code: GisDatasetCode,
+  userId: string,
+  body: Extract<z.output<typeof gisUploadSchema>, { data: unknown } | { gzipBase64: string }>,
+) {
+  const input = gisDatasetProperties(code).parse(
+    "gzipBase64" in body ? { filename: body.filename, data: readCompressedGis(body.gzipBase64) } : { filename: body.filename, data: body.data },
+  );
+  const { sourceKey, stagingKey } = await prepareVectorSource(code, userId, body.sourceKey, input.filename);
+  const key = `gis/${code}/published/${randomUUID()}.geojson`;
+  try {
+    await putObject(key, new TextEncoder().encode(JSON.stringify(input.data)), "application/geo+json");
+  } catch (error) {
+    await deleteObject(sourceKey).catch(() => {});
+    throw error;
+  }
+  return { key, sourceKey, stagingKey, filename: input.filename, featureCount: input.data.features.length };
 }
 
 export const PATCH = defineRoute({
@@ -40,22 +60,23 @@ export const PATCH = defineRoute({
     const code = gisCodeSchema.parse(args.params.id);
     const [current] = await getDb().select().from(gisData).where(eq(gisData.code, code));
     if (!current) throw notFound();
-    let asset: { key: string; filename: string; featureCount: number; stagingKey?: string };
+    const { userId } = await requireOrgIdentity(args);
+    let asset: { key: string; sourceKey: string; stagingKey: string; filename: string; featureCount: number };
     if (isGisTileDataset(code)) {
-      if (!("tileKey" in body)) throw validationError("Dataset ini memerlukan arsip PMTiles.");
-      const { userId } = await requireOrgIdentity(args);
-      asset = { ...await prepareTileArchive(code, userId, body.tileKey), filename: body.filename };
+      if ("data" in body || "gzipBase64" in body) throw validationError("Dataset ini memerlukan arsip PMTiles.");
+      asset = { ...(await prepareTileArchive(code, userId, body.sourceKey)), filename: body.filename };
     } else {
-      if ("tileKey" in body) throw validationError("Dataset ini memerlukan GeoJSON.");
-      asset = await prepareGeoJson(code, body);
+      if (!("data" in body) && !("gzipBase64" in body)) throw validationError("Dataset ini memerlukan data vektor GeoJSON.");
+      asset = await prepareGeoJson(code, userId, body);
     }
-    const { key, filename, featureCount } = asset;
+    const { key, sourceKey, filename, featureCount } = asset;
     let saved: typeof gisData.$inferSelect | undefined;
     try {
       [saved] = await getDb()
         .update(gisData)
         .set({
           assetKey: key,
+          sourceKey,
           filename,
           featureCount,
           updatedAt: new Date().toISOString(),
@@ -63,9 +84,7 @@ export const PATCH = defineRoute({
         .where(
           and(
             eq(gisData.code, code),
-            current.assetKey === null
-              ? isNull(gisData.assetKey)
-              : eq(gisData.assetKey, current.assetKey),
+            current.assetKey === null ? isNull(gisData.assetKey) : eq(gisData.assetKey, current.assetKey),
           ),
         )
         .returning();
@@ -74,15 +93,20 @@ export const PATCH = defineRoute({
       const [active] = await getDb().select().from(gisData).where(eq(gisData.code, code));
       if (active?.assetKey === key) saved = active;
       else {
-        await deleteObject(key);
+        for (const createdKey of new Set([key, sourceKey])) {
+          await deleteObject(createdKey).catch(() => {});
+        }
         throw error;
       }
     }
     if (!saved) throw notFound();
     let cleanupWarning: string | undefined;
-    const obsolete = [asset.stagingKey, current.assetKey?.startsWith(`gis/${code}/`) ? current.assetKey : undefined];
+    const obsolete = new Set<string>([asset.stagingKey]);
+    if (current.assetKey?.startsWith(`gis/${code}/`)) obsolete.add(current.assetKey);
+    if (current.sourceKey?.startsWith(`gis/${code}/`)) obsolete.add(current.sourceKey);
+    obsolete.delete(key);
+    obsolete.delete(sourceKey);
     for (const obsoleteKey of obsolete) {
-      if (!obsoleteKey) continue;
       try {
         await deleteObject(obsoleteKey);
       } catch {

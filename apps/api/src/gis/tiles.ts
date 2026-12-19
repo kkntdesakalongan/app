@@ -3,16 +3,73 @@ import { gunzipSync } from "node:zlib";
 import { validationError } from "@southneuhof/sprindle";
 import { bytesToHeader, Compression, PMTiles, SharedPromiseCache, tileIdToZxy, TileType } from "pmtiles";
 import { z } from "zod/v4";
-import { gisTileMetadataSchema, type GisTileCode } from "@kalongan/gis";
-import { copyObject, deleteObject, getObjectRange } from "../storage/s3";
+import { gisMaxUploadBytes, gisTileMetadataSchema, type GisDatasetCode, type GisTileCode } from "@kalongan/gis";
+import { copyObject, deleteObject, getObjectRange, getObjectSize } from "../storage/s3";
 
 export const maxTileRangeBytes = 4 * 1024 * 1024;
 export function storageStatus(error: unknown) {
   if (error instanceof Error && "$metadata" in error) return (error.$metadata as { httpStatusCode?: number }).httpStatusCode;
 }
 
-export function tileStagingPrefix(code: GisTileCode, userId: string) {
+export function sourceStagingPrefix(code: GisDatasetCode, userId: string) {
   return `gis-staging/${code}/${encodeURIComponent(userId)}/`;
+}
+
+export function sourceExtension(filename: string) {
+  const dot = filename.lastIndexOf(".");
+  return dot === -1 ? "" : filename.slice(dot + 1).toLowerCase();
+}
+
+function assertStagingKey(code: GisDatasetCode, userId: string, sourceKey: string, extension: string) {
+  const prefix = sourceStagingPrefix(code, userId);
+  const suffix = `.${extension}`;
+  if (
+    !sourceKey.startsWith(prefix) ||
+    !sourceKey.endsWith(suffix) ||
+    !z.uuidv4().safeParse(sourceKey.slice(prefix.length, -suffix.length)).success
+  ) {
+    throw validationError("Kunci unggahan tidak sesuai.");
+  }
+}
+
+async function copyVerifiedStagingObject(
+  code: GisDatasetCode,
+  userId: string,
+  sourceKey: string,
+  extension: string,
+  destinationKey: string,
+) {
+  assertStagingKey(code, userId, sourceKey, extension);
+  let size: number | undefined;
+  try {
+    size = await getObjectSize(sourceKey);
+  } catch (error) {
+    if (storageStatus(error) === 404) {
+      throw validationError("Berkas unggahan tidak ditemukan.");
+    }
+    throw error;
+  }
+  if (size === undefined || size <= 0 || size > gisMaxUploadBytes) {
+    throw validationError("Berkas sumber kosong atau melebihi 25 MiB.");
+  }
+  try {
+    await copyObject(sourceKey, destinationKey);
+  } catch (error) {
+    if (storageStatus(error) === 404) {
+      throw validationError("Berkas unggahan tidak ditemukan.");
+    }
+    throw error;
+  }
+}
+
+export async function prepareVectorSource(code: GisDatasetCode, userId: string, sourceKey: string, filename: string) {
+  const extension = sourceExtension(filename);
+  if (!["geojson", "json", "gpkg", "zip"].includes(extension)) {
+    throw validationError("Format berkas sumber vektor tidak didukung.");
+  }
+  const key = `gis/${code}/source/${randomUUID()}.${extension}`;
+  await copyVerifiedStagingObject(code, userId, sourceKey, extension, key);
+  return { sourceKey: key, stagingKey: sourceKey };
 }
 
 function decompress(bytes: ArrayBuffer, compression: Compression): Promise<ArrayBuffer> {
@@ -71,23 +128,12 @@ async function tileMetadata(key: string, code: GisTileCode) {
   return metadata;
 }
 
-export async function prepareTileArchive(code: GisTileCode, userId: string, tileKey: string) {
-  const prefix = tileStagingPrefix(code, userId);
-  if (!tileKey.startsWith(prefix) || !z.uuidv4().safeParse(tileKey.slice(prefix.length)).success) {
-    throw validationError("Kunci unggahan tidak sesuai.");
-  }
+export async function prepareTileArchive(code: GisTileCode, userId: string, sourceKey: string) {
   const key = `gis/${code}/${randomUUID()}.pmtiles`;
-  try {
-    await copyObject(tileKey, key);
-  } catch (error) {
-    if (storageStatus(error) === 404) {
-      throw validationError("Berkas unggahan tidak ditemukan.");
-    }
-    throw error;
-  }
+  await copyVerifiedStagingObject(code, userId, sourceKey, "pmtiles", key);
   try {
     const metadata = await tileMetadata(key, code);
-    return { key, featureCount: metadata.source_features, stagingKey: tileKey };
+    return { key, sourceKey: key, featureCount: metadata.source_features, stagingKey: sourceKey };
   } catch (error) {
     await deleteObject(key);
     const status = storageStatus(error);

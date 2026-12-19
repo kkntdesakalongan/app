@@ -1,80 +1,101 @@
 # GIS data and map layers
 
 Design: Approved
-Implementation: Current
+Implementation: In progress
 
 ## Purpose and scope
 
-The user approved this contract in the conversation and authorized implementation.
 Public visitors can select independent overlays on both existing map views.
 Authorized users maintain the supported datasets under Settings > Data GIS.
 
-Included are browser conversion, preview, server validation, processed object storage,
-seeded dataset records, permissions, public reads, and map layer controls.
-Statistics pages, 3D imagery, raw source storage, arbitrary new source types,
-framework changes, and dataset creation or deletion are excluded.
+Included are two clear dataset types (Vector and Tile Archive), uniform vector uploads (`.geojson`, `.json`, `.gpkg`, `.zip`), interactive layer selection and column mapping using standard Loom inputs, map preview, server validation, dual object storage (original source file + published map asset), authenticated original-source download, seeded dataset records, permissions, public reads, and map layer controls.
+Statistics pages, 3D imagery, server-side PMTiles generation, arbitrary new source types, framework changes, and dataset creation or deletion are excluded.
+
+## Requirements
+
+| Capability | Actor and access | Observable result |
+|---|---|---|
+| List GIS datasets | Authenticated user (`view-gis-data`) | Shows dataset name, type (`Vektor` or `Ubin Peta`), status, filename, and update time. |
+| Inspect GIS dataset and download source | Authenticated user (`view-gis-data`) | Shows metadata and an action to download the exact original uploaded source file when present. |
+| Upload vector dataset | Authenticated user (`update-gis-data`) | Accepts `.geojson`, `.json`, `.gpkg`, or `.zip` uniformly across all vector datasets; auto-selects recognized layers and columns with standard Loom `SelectInput` overrides; previews geometry; stores both the untouched source file and validated published GeoJSON. |
+| Upload tile archive dataset | Authenticated user (`update-gis-data`) | Accepts `.pmtiles` for tile datasets; validates archive header, sample PNG tile, and metadata; stores the archive once as both source and published asset. |
+| Render public overlays | Public visitor (no session) | Reads only validated published assets (`application/geo+json` or PMTiles byte ranges). Raw source files are never exposed publicly. |
 
 ## Dataset ownership
 
-One table contains fixed dataset records. A shared application catalog owns names,
-accepted source formats, conversion rules, and supplied map layer identities.
-The database references dataset codes and stores the active processed asset and
-upload metadata. Seeds insert missing records and preserve uploaded data.
+One table (`gis_data`) contains fixed dataset records. A shared application catalog (`@kalongan/gis`) owns names, dataset type (`vector` or `tiles`), default recognized layer/table/shapefile names, column mapping definitions (default recognized raw and canonical names), and supplied map layer identities.
+The database references dataset codes and stores `assetKey` (active published map asset), `sourceKey` (stored original uploaded source file), `filename`, `featureCount`, and `updatedAt`. Seeds insert missing records and preserve uploaded data. A migration adds `source_key` and backfills it from `asset_key` for already-uploaded rows so existing files remain downloadable.
 
-| Dataset | Supplied layers |
-|---|---|
-| bahaya | Bahaya (arsip) |
-| bahaya-longsor | Bahaya Longsor |
-| kapasitas | Kapasitas Dusun |
-| risiko-longsor | Risiko Longsor |
-| keterpaparan | Penggunaan Lahan, Estimasi Penduduk, Pertanian, Perkebunan |
-| area-longsor | Area Longsor |
-| area-terdampak | Area Terdampak |
-| persil-tanah | Persil Tanah |
-| jalur-evakuasi | Jalur Evakuasi |
-| kerentanan-fisik, fasilitas-kesehatan, fasilitas-umum, fasilitas-pendidikan, rumah | Kerentanan Fisik, Fasilitas Kesehatan, Fasilitas Umum, Fasilitas Pendidikan, Rumah |
-| kerentanan-lingkungan, kelas-hutan, kelas-semak | Kerentanan Lingkungan, Kelas Hutan, Kelas Semak |
-| rambu-jalur-evakuasi, rambu-peringatan, titik-longsor, jaringan-jalan, masjid, batas-administrasi | Rambu Jalur Evakuasi, Rambu Peringatan, Titik Longsor, Jaringan Jalan, Masjid, Batas Administrasi |
-| dusun-demografi | Demografi Dusun, Batas Dusun |
-| intersection | Interseksi |
+| Type | Dataset | Supplied layers |
+|---|---|---|
+| Vector | bahaya | Bahaya (arsip) |
+| Vector | kapasitas | Kapasitas Dusun |
+| Vector | keterpaparan | Penggunaan Lahan, Estimasi Penduduk, Pertanian, Perkebunan |
+| Vector | area-longsor | Area Longsor |
+| Vector | area-terdampak | Area Terdampak |
+| Vector | persil-tanah | Persil Tanah |
+| Vector | jalur-evakuasi | Jalur Evakuasi |
+| Vector | kerentanan-fisik, fasilitas-kesehatan, fasilitas-umum, fasilitas-pendidikan, rumah | Kerentanan Fisik, Fasilitas Kesehatan, Fasilitas Umum, Fasilitas Pendidikan, Rumah |
+| Vector | kerentanan-lingkungan, kelas-hutan, kelas-semak | Kerentanan Lingkungan, Kelas Hutan, Kelas Semak |
+| Vector | rambu-jalur-evakuasi, rambu-peringatan, titik-longsor, jaringan-jalan, masjid, batas-administrasi | Rambu Jalur Evakuasi, Rambu Peringatan, Titik Longsor, Jaringan Jalan, Masjid, Batas Administrasi |
+| Vector | dusun-demografi | Demografi Dusun, Batas Dusun |
+| Vector | dusun-komoditas | Komoditas Buah Dusun |
+| Vector | posyandu | Posyandu |
+| Vector | puskesmas | Puskesmas |
+| Tile Archive | bahaya-longsor | Bahaya Longsor |
+| Tile Archive | risiko-longsor | Risiko Longsor |
+| Tile Archive | intersection | Interseksi |
 
-All records start without a file. Settings provides list, detail, and update.
-There are no create or delete operations. Existing role permissions govern
-view and update access. Public map reads do not require a session.
+All records start without a file. Settings provides list, detail (with original-source download), and update.
+There are no create or delete operations. Existing role permissions (`view-gis-data`, `update-gis-data`) govern settings reads, source downloads, and uploads. Public map reads do not require a session.
 
 ## Upload workflow
 
-1. Select a supported local source for an existing dataset.
-2. Convert geometry to WGS84 in the browser and normalize attributes.
-3. Preview the resulting geometry before submission.
-4. Submit converted output only. Validate it on the server.
-5. Store it in the existing bucket, then update the active dataset reference.
+### Surfaces (standard Loom components only)
 
-A failed conversion or replacement preserves the existing active file.
-Original source files are not uploaded or retained by this workflow.
-The stored output retains complete geometry and required attributes.
-The browser compresses large upload requests. The API decodes and validates
-the data before storage. Public reads can return compressed GeoJSON.
-The settings page shows source filename, availability, supplied layers, and update data.
+- `ListView` displays `name`, `kind` (`Vektor` / `Ubin Peta`), `available`, `filename`, and `updatedAt`.
+- `DetailView` displays `name`, `kind`, `layers`, `available`, `filename`, `featureCount`, and `updatedAt`, plus an outlined download button (`Unduh berkas sumber`) in `#header-actions` when `sourceAvailable` is true.
+- `FormView` uses only standard Loom inputs (`FileInput` in `mode: 'file'` and `SelectInput`), removing the custom `GisSourceInput` wrapper:
+  - **Source file (`FileInput`, max 25 MiB)**: accepts `.geojson`, `.json`, `.gpkg`, `.zip` for all `vector` datasets, and `.pmtiles` for all `tiles` datasets.
+  - **Layer selection (`SelectInput`)**: appears only when a vector `.gpkg` or `.zip` contains multiple layers. Auto-defaults to the dataset's currently recognized table/shapefile name if present. For `jalur-evakuasi` multi-layer uploads, shows four `SelectInput` fields (one per route stage and TES/TEA point layer), auto-defaulted to the four recognized tables.
+  - **Column mapping (`SelectInput`)**: appears for vector datasets that require or accept mapped attributes after a file and layer are selected. Populates options from the selected layer's columns and **auto-defaults each field to the currently recognized column** (matching both raw GIS names and canonical names across all vector formats). Optional fields are clearable.
+- Read-only map preview (`GisPreview`) renders in a standard M3 `Card variant="outlined"` below `FormView` on the edit page whenever the current file, layer, and column mapping produce a valid overlay.
+
+### Submission and storage flow
+
+1. User selects a local source file in Loom `FileInput`.
+2. For vector datasets, a browser Web Worker inspects the file (layers, CRS, columns), auto-fills recognized layer and column defaults, converts geometry to WGS84 (`EPSG:4326`), and normalizes mapped attributes into canonical GeoJSON for preview. For tile datasets, the browser reads and validates the PMTiles header and metadata for preview.
+3. On submit, the client requests a presigned staging URL from `POST /gis-data/source-upload/{id}` (`update-gis-data`), uploads the **exact original file** via `PUT` (`If-None-Match: *`) to `gis-staging/{code}/{userId}/{uuid}.{ext}`, and commits via `PATCH /gis-data/update/{id}`:
+   - Vector commit sends `{ filename, sourceKey, data }` (or `{ filename, sourceKey, gzipBase64 }` when the converted GeoJSON is 4,000,000 bytes or larger).
+   - Tile commit sends `{ filename, sourceKey }`.
+4. The server verifies the staging key ownership and size (<= 25 MiB):
+   - Vector: re-validates the published GeoJSON against `gisDatasetProperties(code)`, copies the staged file verbatim to `gis/{code}/source/{uuid}.{ext}`, and writes the validated GeoJSON to `gis/{code}/published/{uuid}.geojson`.
+   - Tile: copies the staged archive verbatim to `gis/{code}/{uuid}.pmtiles`, validates PMTiles v3 header, sample PNG tile, and `gisTileMetadataSchema`, and points both `assetKey` and `sourceKey` to that archive.
+5. The server updates `gis_data` with an optimistic concurrency check on the previous `assetKey` (HTTP 409 on conflict), then deletes the staging object and any superseded previous objects (deduplicated when previous `assetKey === sourceKey`).
+
+| Trigger | Result and effects | Next step |
+|---|---|---|
+| Conversion or mapping validation fails in browser | Submit stays blocked; active published and source assets remain unchanged. | User adjusts layer/column dropdowns or picks another file. |
+| Server validation fails or HTTP 409 conflict occurs | Newly written permanent objects are deleted; previous `assetKey` and `sourceKey` stay active. | Error displays in `FormView`; user refreshes or corrects upload. |
+| Obsolete object cleanup fails after DB commit | New source and published assets stay active; response returns `cleanupWarning`. | Toast warns user; navigation proceeds normally. |
+| User clicks `Unduh berkas sumber` on detail page | `GET /gis-data/source/{id}` (`view-gis-data`) streams `sourceKey` with original `filename`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and `Cache-Control: private, no-store`. | Browser downloads original uploaded file. |
 
 ## Source interpretation
 
-The standalone hazard shapefile defines hazard classes.
-Keterpaparan uses KELAS for land use and p for estimated population.
-Its conflicting hazard classes are not published.
-Population values describe estimates allocated to settlement areas, not people points.
-Source CRS must be read and transformed explicitly. The supplied GeoPackages use
-EPSG:32749 and EPSG:23835. Unsupported files or projections return clear errors.
-Unverified affected-land area and percentage attributes must not appear as facts.
-Jalur Evakuasi imports both route stages and the temporary and final evacuation
-points from four named tables. Its GeoPackage also supplies six independent
-datasets. Select the named table for each upload and require the applicable
-point, line, or polygon geometry.
+All vector formats (`.geojson`, `.json`, `.gpkg`, `.zip`) follow the same recognition and normalization rules—there is no format-specific split between raw and canonical column names:
 
-Select the named polygon shapefile from the physical or environmental vulnerability
-ZIP for each upload. Use KELAS for physical vulnerability. Use SKOR values 1, 2,
-and 3 for low, medium, and high environmental vulnerability. Show missing classes
-as unavailable. Publish only the normalized class and applicable display name.
+- Source CRS is read and transformed explicitly to `EPSG:4326`: GeoPackage supports SRS `4326`, `32749`, and `23835`; GeoJSON supports `EPSG:4326`/`CRS84` and `EPSG:32749`; Shapefile `.zip` reprojects via its `.prj` file (`shpjs`). Unsupported projections return clear errors.
+- Default recognized layer and column mappings preserve all existing team deliveries:
+  - `bahaya`: hazard class defaults to `KELAS_3` or `hazardClass`.
+  - `kapasitas`: defaults to `NAMA DUSUN`/`name`, `KELAS_CAPA`/`capacityClass`, `S_Capacity`/`capacityScore` (missing values allowed and rendered gray).
+  - `keterpaparan`: defaults to `KELAS`/`landUse` and `p`/`estimatedPopulation` (conflicting hazard classes are not published; population applies to `Pemukiman`).
+  - `area-longsor`: defaults to `lokasi`/`location` and `luas_m2`/`areaM2`.
+  - `area-terdampak` and `persil-tanah`: defaults to `NIB`/`parcelId` and `PENGGUNAAN`/`landUse`.
+  - `jalur-evakuasi`: multi-layer sources default to the four tables (`rute_titik longsor ke tes`, `rute_tes ke_tea`, `titik_evakuasi_sementara`, `master poin TEA`) with optional name column defaulting to `nama`/`name`; single-layer sources default to `kind` and optional `name`/`nama`.
+  - Supporting evacuation datasets (`rambu-jalur-evakuasi`, `rambu-peringatan`, `titik-longsor`, `jaringan-jalan`, `masjid`, `batas-administrasi`): default to their existing GeoPackage table names and optional name columns (`arah rambu`, `keterangan`, `WADMKD`, or `name`) when present.
+  - Vulnerability datasets (`kerentanan-fisik`, `fasilitas-kesehatan`, `fasilitas-umum`, `fasilitas-pendidikan`, `rumah`, `kerentanan-lingkungan`, `kelas-hutan`, `kelas-semak`): default to their existing shapefile names and class/name columns (`KELAS`, `SKOR`, `vulnerabilityClass`; `Keterangan`, `NAMA`, `PENDIDIKAN`, `name`). Numeric scores `1`/`2`/`3` map to `RENDAH`/`SEDANG`/`TINGGI`; blank values map to unavailable.
+  - Progeo datasets (`dusun-demografi`, `dusun-komoditas`, `posyandu`, `puskesmas`): default to their existing Progeo column names (`Id`, `NAMA DUSUN`, `KK`, `RW`, `PENDUDUK`, `KEPADATAN`, `PEN MISKIN`, `BALITA`, `LANSIA`, `DISABILITA`, `IBU HAMIL`, `PEN LAKI`, `PEN WANITA`, `BUAH`, `Nama`, `Northing`, `Easting`, `NO`, `Dusun`).
+- Published GeoJSON retains only the validated geometry and mapped canonical attributes; unverified or extra columns remain safely inside the stored original source file and are never published to the public map.
 
 ## Capacity, hazard, and risk
 

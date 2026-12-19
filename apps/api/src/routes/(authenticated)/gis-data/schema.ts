@@ -4,5 +4,11 @@ import { gisData } from './gis-data.table'
 
 export const gisStoredRecordSchema = createSelectSchema(gisData)
 export const gisDataSelectSchema = gisStoredRecordSchema
-  .omit({ assetKey: true })
-  .extend({ name: z.string(), layers: z.array(z.string()), available: z.boolean() })
+  .omit({ assetKey: true, sourceKey: true })
+  .extend({
+    name: z.string(),
+    kind: z.enum(['vector', 'tiles']),
+    layers: z.array(z.string()),
+    available: z.boolean(),
+    sourceAvailable: z.boolean(),
+  })
