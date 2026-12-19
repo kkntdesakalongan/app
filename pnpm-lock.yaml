@@ -403,8 +403,8 @@ importers:
         specifier: 0.1.1
         version: 0.1.1(vue@3.5.39(typescript@6.0.2))
       '@southneuhof/spool':
-        specifier: workspace:^
-        version: link:../spool
+        specifier: ^0.2.0
+        version: 0.2.0(vue@3.5.39(typescript@6.0.2))
       '@tanstack/vue-query':
         specifier: 5.101.4
         version: 5.101.4(vue@3.5.39(typescript@6.0.2))
@@ -1810,6 +1810,14 @@ packages:
     resolution: {integrity: sha512-MGpugiz6+8KFpjLorn2/bkiv/F5wMHaFy2iw5Kn6045TtmrqgsTdiFIM6SM37g5X+03oBtSMG6VTXt6VhfnnxQ==}
     peerDependencies:
       vue: ^3.5.39
+
+  '@southneuhof/spool@0.2.0':
+    resolution: {integrity: sha512-YjpLPXzHan8hEy1dAaJaq4IKtYR9rnVpog+gZv35y6fpRgAkOxf9yF+CDaT1ZhKG0zE7i3wO186GlQBSWWmQGA==}
+    peerDependencies:
+      vue: ^3.5.39
+    peerDependenciesMeta:
+      vue:
+        optional: true
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -6494,6 +6502,12 @@ snapshots:
       - '@nuxt/kit'
       - '@nuxt/schema'
       - nuxt
+
+  '@southneuhof/spool@0.2.0(vue@3.5.39(typescript@6.0.2))':
+    dependencies:
+      exceljs: 4.4.0
+    optionalDependencies:
+      vue: 3.5.39(typescript@6.0.2)
 
   '@standard-schema/spec@1.1.0': {}
 

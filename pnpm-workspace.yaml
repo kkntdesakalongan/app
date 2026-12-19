@@ -10,3 +10,4 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@southneuhof/loom-m3-core@0.1.1'
   - '@southneuhof/loom-m3-vue@0.1.1'
+  - '@southneuhof/spool@0.2.0'
