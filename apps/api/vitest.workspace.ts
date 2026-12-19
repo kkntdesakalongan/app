@@ -4,6 +4,7 @@ const mockedSpecs = [
   'src/__tests__/files.spec.ts',
   'src/storage/uploads.spec.ts',
   'src/routes/[(]authenticated[)]/users/users.compensation.spec.ts',
+  'src/routes/[(]authenticated[)]/gis-data/gis-data.routes.spec.ts',
 ]
 
 export default defineWorkspace([

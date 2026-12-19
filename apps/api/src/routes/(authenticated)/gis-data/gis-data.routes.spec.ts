@@ -8,6 +8,9 @@ import { gisData } from './gis-data.table'
 const objects = new Map<string, Uint8Array>()
 
 vi.mock('../../../storage/s3', () => ({
+  headBucket: vi.fn(),
+  listObjects: vi.fn(),
+  createPresignedDownload: vi.fn(),
   createPresignedUpload: vi.fn(async ({ key }: { key: string }) => ({
     url: `https://storage.test/${encodeURIComponent(key)}`,
     expiresIn: 900,
@@ -19,6 +22,11 @@ vi.mock('../../../storage/s3', () => ({
     const bytes = objects.get(key)
     if (!bytes) throw Object.assign(new Error('Not found'), { $metadata: { httpStatusCode: 404 } })
     return new Uint8Array(bytes)
+  }),
+  getObjectRange: vi.fn(async (key: string, start: number, end: number) => {
+    const bytes = objects.get(key)
+    if (!bytes) throw Object.assign(new Error('Not found'), { $metadata: { httpStatusCode: 404 } })
+    return { bytes: bytes.subarray(start, end + 1), size: bytes.byteLength, etag: null }
   }),
   getObjectSize: vi.fn(async (key: string) => {
     const bytes = objects.get(key)
