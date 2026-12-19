@@ -1,6 +1,8 @@
 import { subtle } from 'node:crypto'
 
 const PRESIGNED_URL_EXPIRES_IN = 15 * 60
+const DEFAULT_S3_TIMEOUT_MS = 15_000
+const TRANSFER_S3_TIMEOUT_MS = 120_000
 const ALGORITHM = 'AWS4-HMAC-SHA256'
 const SCOPE = 'us-east-1/s3/aws4_request'
 const UNSIGNED_PAYLOAD = 'UNSIGNED-PAYLOAD'
@@ -149,7 +151,7 @@ async function request(
   method: Parameters<typeof signRequest>[0],
   options: Parameters<typeof signRequest>[1],
   config?: Storage,
-  signal = AbortSignal.timeout(15_000),
+  signal = AbortSignal.timeout(DEFAULT_S3_TIMEOUT_MS),
 ) {
   const { url, headers } = await signRequest(method, options, config)
   const response = await fetch(url, { method, headers, body: options.body, redirect: 'error', signal })
@@ -234,7 +236,7 @@ export async function putObject(key: string, body: Uint8Array, contentType: stri
   const bytes = body.buffer instanceof ArrayBuffer
     ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength)
     : Uint8Array.from(body)
-  const response = await request('PUT', { key, body: bytes, contentType })
+  const response = await request('PUT', { key, body: bytes, contentType }, undefined, AbortSignal.timeout(TRANSFER_S3_TIMEOUT_MS))
   await response.body?.cancel()
 }
 
@@ -265,7 +267,7 @@ export async function getObjectSize(key: string) {
 
 export async function copyObject(sourceKey: string, destinationKey: string) {
   const source = [getStorage().bucket, ...sourceKey.split('/')].map(encode).join('/')
-  const response = await request('PUT', { key: destinationKey, headers: { 'x-amz-copy-source': source } })
+  const response = await request('PUT', { key: destinationKey, headers: { 'x-amz-copy-source': source } }, undefined, AbortSignal.timeout(TRANSFER_S3_TIMEOUT_MS))
   const result = await response.text()
   if (!/<CopyObjectResult[\s>]/.test(result) || !xmlField(result, 'ETag')) throw new Error('S3 failed to copy the object.')
 }
