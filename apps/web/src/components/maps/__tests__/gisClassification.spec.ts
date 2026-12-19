@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { gisTileMetadataSchema } from '@kalongan/gis'
 import { buildGisCollection, convertGisBytes, inspectGisBytes, inspectParsedGis, type ParsedGisFile } from '../gisConversionCore'
-import { cropFilter, gisLegend, gisStyle } from '../gisStyles'
+import { cropFilter, evacuationFilter, gisLegend, gisStyle } from '../gisStyles'
+import { cropCommodities } from '../progeoPopups'
 
 const coordinates: [number, number][][] = [
   [
@@ -99,31 +100,90 @@ it('defaults to the recognized layer in multi-layer sources and supports layer a
         features: [{ geometry: { type: 'Polygon', coordinates: geometry.coordinates }, properties: { KELAS: 'RENDAH' } }],
       },
       {
-        name: 'FASKES',
+        name: 'KERENTANAN_FISIK',
         columns: ['KELAS', 'Keterangan'],
-        features: [{ geometry: { type: 'Polygon', coordinates: geometry.coordinates }, properties: { KELAS: 'TINGGI', Keterangan: 'Klinik A' } }],
+        features: [{ geometry: { type: 'Polygon', coordinates: geometry.coordinates }, properties: { KELAS: 'TINGGI', Keterangan: 'Zona A' } }],
       },
       {
-        name: 'FASKES_REVISI',
+        name: 'KERENTANAN_REVISI',
         columns: ['skor_baru', 'label_baru'],
-        features: [{ geometry: { type: 'Polygon', coordinates: geometry.coordinates }, properties: { skor_baru: 2, label_baru: 'Klinik B' } }],
+        features: [{ geometry: { type: 'Polygon', coordinates: geometry.coordinates }, properties: { skor_baru: 2, label_baru: 'Zona B' } }],
       },
     ],
   }
-  const inspected = inspectParsedGis(parsed, 'fasilitas-kesehatan')
-  expect(inspected.defaultLayer).toBe('FASKES')
-  expect(inspected.defaultColumns).toEqual({ vulnerabilityClass: 'KELAS', name: 'Keterangan' })
-  expect(buildGisCollection(parsed, 'fasilitas-kesehatan').features[0]?.properties).toEqual({
+  const inspected = inspectParsedGis(parsed, 'kerentanan-fisik')
+  expect(inspected.defaultLayer).toBe('KERENTANAN_FISIK')
+  expect(inspected.defaultColumns).toEqual({ vulnerabilityClass: 'KELAS', name: null })
+  expect(buildGisCollection(parsed, 'kerentanan-fisik').features[0]?.properties).toEqual({
     vulnerabilityClass: 'TINGGI',
-    name: 'Klinik A',
+    name: null,
   })
   expect(
-    buildGisCollection(parsed, 'fasilitas-kesehatan', {
-      layer: 'FASKES_REVISI',
+    buildGisCollection(parsed, 'kerentanan-fisik', {
+      layer: 'KERENTANAN_REVISI',
       columns: { vulnerabilityClass: 'skor_baru', name: 'label_baru' },
     }).features[0]?.properties
   ).toEqual({
     vulnerabilityClass: 'SEDANG',
-    name: 'Klinik B',
+    name: 'Zona B',
   })
+})
+
+it('separates evacuation routes and points into independent map layers', () => {
+  const features = [
+    {
+      kind: 'longsor-tes',
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: [
+          [110, -7],
+          [111, -7],
+        ],
+      },
+    },
+    {
+      kind: 'tes-tea',
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: [
+          [110, -7],
+          [111, -7],
+        ],
+      },
+    },
+    { kind: 'tes', geometry: { type: 'Point' as const, coordinates: [110, -7] } },
+    { kind: 'tea', geometry: { type: 'Point' as const, coordinates: [110, -7] } },
+  ].map(({ kind, geometry: geom }) => ({ type: 'Feature' as const, geometry: geom, properties: { kind, name: null } }))
+
+  for (const [layerId, expectedKind] of [
+    ['rute-longsor-tes', 'longsor-tes'],
+    ['rute-tes-tea', 'tes-tea'],
+    ['titik-evakuasi-sementara', 'tes'],
+    ['titik-evakuasi-akhir', 'tea'],
+  ] as const) {
+    const matched = features.filter((feature) => evacuationFilter(layerId)?.(feature))
+    expect(matched.map((feature) => feature.properties.kind)).toEqual([expectedKind])
+    expect(gisLegend(layerId)).toHaveLength(1)
+  }
+})
+
+it('extracts positive crop commodities and excludes zero or dash values', () => {
+  expect(
+    cropCommodities({
+      Id: '1',
+      'NAMA DUSUN': 'KALONGAN',
+      PADI: '64 ton',
+      JAGUNG: '0 ton',
+      SINGKONG: '-',
+      KELAPA: '7.5 ton',
+      KOPI: '0.4 ton',
+      KAPUK: '0 ton',
+      KAKAO: '0.35 ton',
+    })
+  ).toEqual([
+    { name: 'padi', amount: '64 ton' },
+    { name: 'kelapa', amount: '7.5 ton' },
+    { name: 'kopi', amount: '0.4 ton' },
+    { name: 'kakao', amount: '0.35 ton' },
+  ])
 })

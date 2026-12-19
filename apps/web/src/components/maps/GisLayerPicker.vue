@@ -1,32 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
 import { Button, CircularProgress, IconButton } from '@southneuhof/loom-m3-vue'
-import { Icon, type RemixIconName } from '@southneuhof/loom'
+import { Icon } from '@southneuhof/loom'
 import type { GisDatasetCode } from '@kalongan/gis'
-import { gisLayers } from './useGisLayers'
+import { gisLayerGroups as groups, gisLayers } from './useGisLayers'
 
 const props = defineProps<{ available: string[]; selected: string[]; loading: boolean; loadingCodes: string[]; error: string }>()
 defineEmits<{ toggle: [id: string, code: GisDatasetCode]; retry: [] }>()
-
-const groups = {
-  'batas-wilayah': { label: 'Batas Wilayah', icon: 'map-2', layerIds: ['batas-administrasi', 'batas-dusun'] },
-  bahaya: { label: 'Bahaya', icon: 'alert', layerIds: ['bahaya-longsor', 'bahaya', 'intersection'] },
-  kapasitas: { label: 'Kapasitas', icon: 'shield-check', layerIds: ['kapasitas'] },
-  risiko: { label: 'Risiko', icon: 'alarm-warning', layerIds: ['risiko-longsor'] },
-  keterpaparan: { label: 'Keterpaparan', icon: 'community', layerIds: ['penggunaan-lahan', 'estimasi-penduduk'] },
-  kerentanan: {
-    label: 'Kerentanan',
-    icon: 'shield-flash',
-    layerIds: ['kerentanan-fisik', 'fasilitas-kesehatan', 'fasilitas-umum', 'fasilitas-pendidikan', 'rumah', 'kerentanan-lingkungan', 'kelas-hutan', 'kelas-semak'],
-  },
-  'jalur-evakuasi': {
-    label: 'Jalur Evakuasi',
-    icon: 'route',
-    layerIds: ['jalur-evakuasi', 'rambu-jalur-evakuasi', 'rambu-peringatan', 'titik-longsor', 'jaringan-jalan', 'masjid'],
-  },
-  'tanah-musnah': { label: 'Tanah Musnah', icon: 'landscape', layerIds: ['area-longsor', 'area-terdampak', 'persil-tanah'] },
-  progeo: { label: 'Progeo', icon: 'heart-pulse', layerIds: ['dusun-demografi', 'dusun-komoditas', 'pertanian', 'perkebunan', 'posyandu', 'puskesmas'] },
-} satisfies Record<string, { label: string; icon: RemixIconName; layerIds: (typeof gisLayers)[number]['id'][] }>
 
 const layersById = new Map(gisLayers.map((layer) => [layer.id, layer]))
 const activeGroupKey = ref<keyof typeof groups | null>(null)

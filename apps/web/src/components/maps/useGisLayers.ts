@@ -1,22 +1,66 @@
 import { onMounted, ref, shallowReactive } from 'vue'
 import { PMTiles } from 'pmtiles'
+import type { RemixIconName } from '@southneuhof/loom'
 import { gisDatasets, gisFeatureCollectionSchema, isGisTileDataset, type GisDatasetCode } from '@kalongan/gis'
 import { api, apiUrl } from '@/framework/api'
 import { readGisTileArchive, type GisOverlay } from './gisRasterTiles'
+
 const loadDatasets = api.collection('/public/gis-data')
 const layerLabels: Record<string, string> = {
   'batas-dusun': 'Batas Dusun',
+  'rute-longsor-tes': 'Rute Titik Longsor ke TES',
+  'rute-tes-tea': 'Rute TES ke TEA',
+  'titik-evakuasi-sementara': 'Titik Evakuasi Sementara (TES)',
+  'titik-evakuasi-akhir': 'Titik Evakuasi Akhir (TEA)',
+  'rambu-jalur-evakuasi': 'Rambu Evakuasi',
+  'jaringan-jalan': 'Jalan',
+  'fasilitas-pendidikan': 'Pendidikan',
+  'fasilitas-kesehatan': 'Kesehatan',
   pertanian: 'Pertanian',
   perkebunan: 'Perkebunan',
   'penggunaan-lahan': 'Penggunaan Lahan',
   'estimasi-penduduk': 'Estimasi Penduduk',
 }
 export const gisLayers = gisDatasets.flatMap((dataset) => dataset.layers.map((id) => ({ id, label: layerLabels[id] ?? dataset.name, code: dataset.code })))
+
+export const gisLayerGroups = {
+  'batas-wilayah': { label: 'Batas Wilayah', icon: 'map-2', layerIds: ['batas-dusun'] },
+  bahaya: { label: 'Bahaya', icon: 'alert', layerIds: ['bahaya-longsor'] },
+  'jalur-evakuasi': {
+    label: 'Jalur Evakuasi',
+    icon: 'route',
+    layerIds: ['titik-longsor', 'titik-evakuasi-sementara', 'titik-evakuasi-akhir', 'rambu-peringatan', 'rambu-jalur-evakuasi', 'rute-tes-tea', 'rute-longsor-tes', 'jaringan-jalan'],
+  },
+  kerentanan: {
+    label: 'Kerentanan',
+    icon: 'shield-flash',
+    layerIds: ['kerentanan-fisik', 'kerentanan-lingkungan', 'kerentanan-sosial', 'kerentanan-ekonomi'],
+  },
+  risiko: { label: 'Risiko', icon: 'alarm-warning', layerIds: ['risiko-longsor'] },
+  'tanah-musnah': { label: 'Tanah Musnah', icon: 'landscape', layerIds: ['area-longsor', 'area-terdampak', 'persil-tanah'] },
+  'fasilitas-umum': {
+    label: 'Fasilitas Umum',
+    icon: 'building-2',
+    layerIds: ['jaringan-jalan', 'fasilitas-pendidikan', 'fasilitas-kesehatan'],
+  },
+  tematik: {
+    label: 'Tematik',
+    icon: 'heart-pulse',
+    layerIds: ['dusun-demografi', 'dusun-komoditas', 'dusun-pertanian', 'pertanian', 'perkebunan', 'posyandu', 'puskesmas'],
+  },
+} satisfies Record<string, { label: string; icon: RemixIconName; layerIds: (typeof gisLayers)[number]['id'][] }>
+
+export const pickerLayerIds = new Set<string>(Object.values(gisLayerGroups).flatMap((group) => group.layerIds))
+
 const defaultLayers = [
   { id: 'batas-dusun', code: 'dusun-demografi' },
   { id: 'bahaya-longsor', code: 'bahaya-longsor' },
-  { id: 'jalur-evakuasi', code: 'jalur-evakuasi' },
+  { id: 'rute-longsor-tes', code: 'jalur-evakuasi' },
+  { id: 'rute-tes-tea', code: 'jalur-evakuasi' },
+  { id: 'titik-evakuasi-sementara', code: 'jalur-evakuasi' },
+  { id: 'titik-evakuasi-akhir', code: 'jalur-evakuasi' },
 ] satisfies readonly { id: (typeof gisLayers)[number]['id']; code: GisDatasetCode }[]
+
 export function useGisLayers() {
   const available = ref<string[]>([])
   const selected = ref<string[]>([])

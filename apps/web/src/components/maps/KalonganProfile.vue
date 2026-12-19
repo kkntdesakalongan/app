@@ -5,7 +5,7 @@ import { Button, IconButton } from '@southneuhof/loom-m3-vue'
 import { Icon } from '@southneuhof/loom'
 import type { MapSearchItem } from './MapSearch.vue'
 import { commodityPhotos, villageCommodities } from '@/assets/commodities/photos'
-import { formatAttribute } from './progeoPopups'
+import { formatAttribute, type CropCommodityItem } from './progeoPopups'
 
 const props = defineProps<{
   dusun: string[]
@@ -13,6 +13,7 @@ const props = defineProps<{
   population?: number
   households?: number
   fruits: string[]
+  crops: CropCommodityItem[]
   fields: [string, unknown][]
   healthCount: number
   groups: { title: string; items: MapSearchItem[] }[]
@@ -118,7 +119,12 @@ function finishProfileSwitch() {
   focusOverview = false
 }
 const number = new Intl.NumberFormat('id-ID')
-const commodities = computed(() => (props.selected ? props.fruits.map((name) => ({ name, ...commodityPhotos[name] })) : villageCommodities))
+const fruitItems = computed(() => props.fruits.map((name) => ({ name, ...commodityPhotos[name] })))
+const cropItems = computed(() => {
+  if (props.selected) return props.crops.map((item) => ({ ...item, ...commodityPhotos[item.name] }))
+  if (props.crops.length) return props.crops.map((item) => ({ ...item, ...commodityPhotos[item.name] }))
+  return villageCommodities.map((item) => ({ ...item, amount: undefined as string | undefined }))
+})
 const stats = computed(() => {
   const counts = props.selected
     ? [
@@ -234,15 +240,29 @@ watch(
                   <dd>{{ formatAttribute(value) }}</dd>
                 </div>
               </dl>
-              <section class="mt-2">
-                <h3 class="text-sm font-semibold">{{ selected ? 'Komoditas buah' : 'Komoditas' }}</h3>
-                <ul v-if="commodities.length" class="mt-2 gap-1.5" :class="selected ? 'flex flex-wrap' : 'grid grid-cols-3'">
-                  <li v-for="{ name, url, source } in commodities" :key="name" class="text-sm capitalize">
-                    <a v-if="url" :href="source" target="_blank" :aria-label="`Sumber foto ${name}`" class="block" :class="{ 'w-20': selected }">
+              <section v-if="selected" class="mt-2">
+                <h3 class="text-sm font-semibold">Komoditas buah</h3>
+                <ul v-if="fruitItems.length" class="mt-2 flex flex-wrap gap-1.5">
+                  <li v-for="{ name, url, source } in fruitItems" :key="name" class="text-sm capitalize">
+                    <a v-if="url" :href="source" target="_blank" :aria-label="`Sumber foto ${name}`" class="block w-20">
                       <img :src="url" alt="" loading="lazy" class="aspect-[4/3] w-full rounded-lg object-cover" />
                       {{ name }}
                     </a>
                     <span v-else class="block rounded-full bg-surface-container-high px-2.5 py-1">{{ name }}</span>
+                  </li>
+                </ul>
+                <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat.</p>
+              </section>
+              <section :class="selected ? 'mt-4' : 'mt-2'">
+                <h3 class="text-sm font-semibold">{{ selected ? 'Komoditas pertanian & perkebunan' : 'Komoditas' }}</h3>
+                <ul v-if="cropItems.length" class="mt-2 grid grid-cols-3 gap-1.5">
+                  <li v-for="{ name, amount, url, source } in cropItems" :key="name" class="text-sm capitalize">
+                    <a v-if="url" :href="source" target="_blank" :aria-label="`Sumber foto ${name}`" class="block">
+                      <img :src="url" alt="" loading="lazy" class="aspect-[4/3] w-full rounded-lg object-cover" />
+                      <span class="block">{{ name }}</span>
+                      <span v-if="amount" class="block text-xs normal-case text-on-surface-variant tabular-nums">{{ amount }}</span>
+                    </a>
+                    <span v-else class="block rounded-full bg-surface-container-high px-2.5 py-1">{{ name }}{{ amount ? ` (${amount})` : '' }}</span>
                   </li>
                 </ul>
                 <p v-else-if="!loading && !failed" class="mt-1 text-sm text-on-surface-variant">Belum tercatat.</p>

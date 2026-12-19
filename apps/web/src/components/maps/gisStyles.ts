@@ -17,16 +17,25 @@ type PointDataset = Extract<(typeof progeoDatasets | typeof evacuationSupporting
 type LegendEntry = { label: string; color: string } & ({ symbol: 'point'; icon: RemixIconName } | { symbol?: 'line' | 'outline' })
 
 const evacuationStyles = {
-  'longsor-tes': { label: 'Rute dari longsor ke TES', color: '#c2410c', symbol: 'line' },
-  'tes-tea': { label: 'Rute dari TES ke TEA', color: '#1d4ed8', symbol: 'line' },
+  'longsor-tes': { label: 'Rute Titik Longsor ke TES', color: '#c2410c', symbol: 'line' },
+  'tes-tea': { label: 'Rute TES ke TEA', color: '#1d4ed8', symbol: 'line' },
   tes: { label: 'Titik Evakuasi Sementara (TES)', color: '#047857', symbol: 'point', icon: 'flag' },
   tea: { label: 'Titik Evakuasi Akhir (TEA)', color: '#7e22ce', symbol: 'point', icon: 'home-heart' },
 } satisfies Record<(typeof evacuationKinds)[number], LegendEntry>
+
+const evacuationLayerKinds = new Map<string, (typeof evacuationKinds)[number]>([
+  ['rute-longsor-tes', 'longsor-tes'],
+  ['rute-tes-tea', 'tes-tea'],
+  ['titik-evakuasi-sementara', 'tes'],
+  ['titik-evakuasi-akhir', 'tea'],
+])
 
 const pointIcons = {
   'rambu-jalur-evakuasi': 'signpost',
   'rambu-peringatan': 'alarm-warning',
   'titik-longsor': 'landscape',
+  'fasilitas-kesehatan': 'first-aid-kit',
+  'fasilitas-pendidikan': 'school',
   masjid: 'moon-clear',
   posyandu: 'parent',
   puskesmas: 'hospital',
@@ -36,6 +45,16 @@ export function evacuationStyle(feature?: Feature) {
   const kind = evacuationKinds.find((value) => value === feature?.properties?.kind)
   return kind ? evacuationStyles[kind] : undefined
 }
+
+export function evacuationFilter(id: string) {
+  const kind = evacuationLayerKinds.get(id)
+  return kind ? (feature: Feature) => feature.properties?.kind === kind : undefined
+}
+
+export function isEvacuationLayer(id: string) {
+  return id === 'jalur-evakuasi' || evacuationLayerKinds.has(id)
+}
+
 const capacityLegend = [
   { label: 'Rendah', color: '#dc2626' },
   { label: 'Sedang', color: '#eab308' },
@@ -55,6 +74,8 @@ const supportingColors = {
   'rambu-peringatan': '#b45309',
   'titik-longsor': '#b91c1c',
   'jaringan-jalan': '#64748b',
+  'fasilitas-kesehatan': '#0d9488',
+  'fasilitas-pendidikan': '#2563eb',
   masjid: '#6d28d9',
   'batas-administrasi': '#0369a1',
 } satisfies Record<(typeof evacuationSupportingDatasets)[number]['code'], string>
@@ -62,6 +83,7 @@ const supportingColors = {
 const progeoColors = {
   'dusun-demografi': '#0f766e',
   'dusun-komoditas': '#7e22ce',
+  'dusun-pertanian': '#15803d',
   posyandu: '#0369a1',
   puskesmas: '#be185d',
 } satisfies Record<ProgeoCode, string>
@@ -78,13 +100,15 @@ export function cropFilter(id: string) {
 
 export function gisPane(id: string) {
   if (cropLegends.has(id)) return 'gis-crops'
-  if (id === 'jalur-evakuasi') return 'gis-routes'
+  if (isEvacuationLayer(id)) return 'gis-routes'
   if (id === 'jaringan-jalan') return 'gis-roads'
   return 'gis-polygons'
 }
 
 export function gisLegend(id: string): LegendEntry[] {
   if (id === 'batas-dusun') return [{ label: 'Batas Dusun', color: '#9a3412', symbol: 'outline' }]
+  const evacuationKind = evacuationLayerKinds.get(id)
+  if (evacuationKind) return [evacuationStyles[evacuationKind]]
   if (id === 'jalur-evakuasi') return Object.values(evacuationStyles)
   if (id === 'kapasitas') return capacityLegend
   if (id === 'bahaya' || vulnerabilityDatasets.some(({ code }) => code === id)) return hazardLegend
@@ -109,8 +133,9 @@ export function gisLegend(id: string): LegendEntry[] {
     },
   ]
 }
+
 export function gisStyle(id: string, feature?: Feature): PathOptions {
-  if (id === 'jalur-evakuasi') {
+  if (isEvacuationLayer(id)) {
     const style = evacuationStyle(feature)
     return style?.symbol === 'point' ? { color: '#fff', weight: 2, fillColor: style.color, fillOpacity: 1 } : { color: style?.color, weight: 4 }
   }

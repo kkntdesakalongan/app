@@ -34,12 +34,12 @@ The database references dataset codes and stores `assetKey` (active published ma
 | Vector | area-longsor | Area Longsor |
 | Vector | area-terdampak | Area Terdampak |
 | Vector | persil-tanah | Persil Tanah |
-| Vector | jalur-evakuasi | Jalur Evakuasi |
-| Vector | kerentanan-fisik, fasilitas-kesehatan, fasilitas-umum, fasilitas-pendidikan, rumah | Kerentanan Fisik, Fasilitas Kesehatan, Fasilitas Umum, Fasilitas Pendidikan, Rumah |
-| Vector | kerentanan-lingkungan, kelas-hutan, kelas-semak | Kerentanan Lingkungan, Kelas Hutan, Kelas Semak |
-| Vector | rambu-jalur-evakuasi, rambu-peringatan, titik-longsor, jaringan-jalan, masjid, batas-administrasi | Rambu Jalur Evakuasi, Rambu Peringatan, Titik Longsor, Jaringan Jalan, Masjid, Batas Administrasi |
+| Vector | jalur-evakuasi | Rute Titik Longsor ke TES, Rute TES ke TEA, Titik Evakuasi Sementara (TES), Titik Evakuasi Akhir (TEA) |
+| Vector | kerentanan-fisik, kerentanan-lingkungan, kerentanan-sosial, kerentanan-ekonomi | Kerentanan Fisik, Kerentanan Lingkungan, Kerentanan Sosial, Kerentanan Ekonomi |
+| Vector | rambu-jalur-evakuasi, rambu-peringatan, titik-longsor, jaringan-jalan, fasilitas-kesehatan, fasilitas-pendidikan | Rambu Evakuasi, Rambu Peringatan, Titik Longsor, Jalan, Kesehatan, Pendidikan |
 | Vector | dusun-demografi | Demografi Dusun, Batas Dusun |
 | Vector | dusun-komoditas | Komoditas Buah Dusun |
+| Vector | dusun-pertanian | Komoditas Pertanian & Perkebunan |
 | Vector | posyandu | Posyandu |
 | Vector | puskesmas | Puskesmas |
 | Tile Archive | bahaya-longsor | Bahaya Longsor |
@@ -141,7 +141,7 @@ Legend control while open. Show three columns of group buttons. Each group
 has its own icon and shows a badge when any of its layers are active.
 Selecting a group opens its layer list. Back returns to the grid and
 preserves the selected overlays. Use the Drive groups Batas Wilayah, Bahaya,
-Kapasitas, Risiko, Keterpaparan, Kerentanan, Jalur Evakuasi, Tanah Musnah, and Progeo.
+Jalur Evakuasi, Kerentanan, Risiko, Tanah Musnah, Fasilitas Umum, and Tematik.
 Fade and scale the group grid and list on change. Respect reduced motion.
 Any combination of overlays is valid.
 Unavailable datasets cannot be selected. Closing the control preserves visibility.
@@ -191,18 +191,18 @@ Verify the merged archive against the source pixels, feature counts, and
 legend. Check both map views with the merged archive.
 Prove that a failed replacement preserves the active archive.
 
-## Progeo overlays
+## Tematik overlays
 
 Pertanian and Perkebunan filter the existing Keterpaparan polygons by land use.
 Pertanian includes Ladang, Sawah Irigasi, and Sawah Tadah Hujan. Perkebunan
 includes only Perkebunan. Both use the land-use colors and share the same
 download with Penggunaan Lahan and Estimasi Penduduk.
 
-Show the six [PROGEO commodity photos](https://drive.google.com/drive/folders/1uCfVIt4bnBHgjK4X4ZoMHcdkQle41y0_)
-in the village profile. Link each thumbnail to the supplied photo. The source
-does not assign these crops to individual dusun or polygons.
+Use the fifteen [Progeo commodity photos](https://drive.google.com/drive/folders/1uCfVIt4bnBHgjK4X4ZoMHcdkQle41y0_)
+for fruit, agriculture, and plantation commodities in popups and the village profile.
+Link each thumbnail to the supplied photo.
 
-Add Demografi Dusun, Komoditas Buah Dusun, Posyandu, and Puskesmas as separate
+Add Demografi Dusun, Komoditas Buah Dusun, Komoditas Pertanian & Perkebunan, Posyandu, and Puskesmas as separate
 overlays. Accept the supplied GeoJSON in Settings > Data GIS. Reproject the
 declared EPSG:32749 geometry to WGS84 before preview and storage.
 

@@ -10,14 +10,14 @@ import type { Feature } from 'geojson'
 import 'leaflet/dist/leaflet.css'
 import { isGisTileDataset, isProgeoDataset, type GisDatasetCode } from '@kalongan/gis'
 import { api } from '@/framework/api'
-import { cropFilter, evacuationStyle, gisLegend, gisPane, gisStyle } from './gisStyles'
+import { cropFilter, evacuationFilter, evacuationStyle, gisLegend, gisPane, gisStyle, isEvacuationLayer } from './gisStyles'
 import GisLayerPicker from './GisLayerPicker.vue'
 import KalonganProfile from './KalonganProfile.vue'
 import { containsPosition, dusunName } from './kalonganProfile'
 import MapSearch, { type MapSearchItem } from './MapSearch.vue'
-import { gisLayers, useGisLayers } from './useGisLayers'
+import { gisLayers, pickerLayerIds, useGisLayers } from './useGisLayers'
 import { GisRasterTiles } from './gisRasterTiles'
-import { fruitNames, gisFeaturePopup, progeoFields, progeoPopup } from './progeoPopups'
+import { cropCommodities, cropFields, fruitNames, gisFeaturePopup, parseTonValue, progeoFields, progeoPopup, type CropCommodityItem } from './progeoPopups'
 import type { EwsFilters } from './ewsFilters'
 import { kalonganBoundingBox, useEwsStations, type EwsStation } from './useEwsStations'
 
@@ -52,7 +52,9 @@ const searchItems = computed(() => [
     id: `gis:${name}`,
     title: name,
     detail: 'Dusun',
-    keywords: `${feature.properties?.RW ?? ''} ${feature.properties?.BUAH ?? ''}`,
+    keywords: `${feature.properties?.RW ?? ''} ${feature.properties?.BUAH ?? ''} ${cropCommodities(feature.properties)
+      .map(({ name: crop }) => crop)
+      .join(' ')}`,
     icon: 'community',
     select: () => {
       if (dusunName(feature)) {
@@ -68,7 +70,7 @@ const searchItems = computed(() => [
   ...pinSearch.value,
   ...stationSearch.value,
   ...gisLayers
-    .filter((layer) => gis.available.value.includes(layer.code))
+    .filter((layer) => pickerLayerIds.has(layer.id) && gis.available.value.includes(layer.code))
     .map((layer): MapSearchItem => ({
       id: `layer:${layer.id}`,
       title: layer.label,
@@ -83,7 +85,8 @@ const profile = ref<InstanceType<typeof KalonganProfile>>()
 const profileDusun = ref<string>()
 const placeCodes = ['posyandu', 'puskesmas', 'fasilitas-pendidikan', 'jalur-evakuasi'] as const
 type PlaceCode = (typeof placeCodes)[number]
-const profileCodes = ['dusun-demografi', 'dusun-komoditas', ...placeCodes] as const
+const dusunProfileCodes = ['dusun-demografi', 'dusun-komoditas', 'dusun-pertanian'] as const
+const profileCodes = [...dusunProfileCodes, ...placeCodes] as const
 const availableProfileCodes = computed(() => profileCodes.filter((code) => gis.available.value.includes(code)))
 const profileLoading = computed(() => gis.loading.value || availableProfileCodes.value.some((code) => gis.loadingCodes.value.includes(code)))
 const profileFailed = computed(() => !profileLoading.value && availableProfileCodes.value.some((code) => !gis.datasets[code]))
@@ -93,11 +96,13 @@ function profileFeatures(code: (typeof profileCodes)[number]): Feature[] {
 }
 const profileAreas = computed(() => {
   const areas = new Map<string, Feature>()
-  for (const feature of profileFeatures('dusun-komoditas')) areas.set(feature.properties?.['NAMA DUSUN'], feature)
-  for (const feature of profileFeatures('dusun-demografi')) {
-    const name = feature.properties?.['NAMA DUSUN']
-    const commodity = areas.get(name)
-    areas.set(name, commodity && commodity.properties?.Id === feature.properties?.Id ? { ...feature, properties: { ...commodity.properties, ...feature.properties } } : feature)
+  for (const code of ['dusun-komoditas', 'dusun-pertanian', 'dusun-demografi'] as const) {
+    for (const feature of profileFeatures(code)) {
+      const name = feature.properties?.['NAMA DUSUN']
+      if (typeof name !== 'string' || !name) continue
+      const existing = areas.get(name)
+      areas.set(name, existing && existing.properties?.Id === feature.properties?.Id ? { ...feature, properties: { ...existing.properties, ...feature.properties } } : feature)
+    }
   }
   return areas
 })
@@ -107,10 +112,24 @@ const profileNames = computed(() =>
     .sort((a, b) => a.localeCompare(b, 'id'))
 )
 const profileBoundary = computed(() => (profileDusun.value ? profileAreas.value.get(profileDusun.value) : undefined))
+const tonFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
+const profileCrops = computed<CropCommodityItem[]>(() => {
+  if (profileDusun.value) return cropCommodities(profileBoundary.value?.properties)
+  const features = profileFeatures('dusun-pertanian')
+  if (!features.length) return []
+  const items: CropCommodityItem[] = []
+  for (const { key, name } of cropFields) {
+    let total = 0
+    for (const feature of features) total += parseTonValue(feature.properties?.[key])
+    if (total > 0) items.push({ name, amount: `${tonFormatter.format(total)} ton` })
+  }
+  return items
+})
 const profileFields = computed(() => {
   const fields = { ...profileBoundary.value?.properties }
   delete fields.Id
   delete fields.BUAH
+  for (const { key } of cropFields) delete fields[key]
   for (const field of ['KK', 'PENDUDUK']) if (profileNumber(field)) delete fields[field]
   return progeoFields(fields)
 })
@@ -137,7 +156,7 @@ function namedPlaces(code: PlaceCode) {
         map.setView(position, Math.max(16, map.getZoom()), { animate: false })
         const popup = isProgeoDataset(code)
           ? progeoPopup(code, feature)
-          : gisFeaturePopup(title, [code === 'fasilitas-pendidikan' ? ['Kelas kerentanan', feature.properties?.vulnerabilityClass] : ['Jenis', detail]])
+          : gisFeaturePopup(title, [code === 'fasilitas-pendidikan' && feature.properties?.vulnerabilityClass ? ['Kelas kerentanan', feature.properties.vulnerabilityClass] : ['Jenis', detail]])
         showProfilePopup(position, popup)
       },
     })
@@ -361,17 +380,21 @@ function renderGis() {
     const progeo = isProgeoDataset(code)
     const batasDusun = definition.id === 'batas-dusun'
     const boundaryPopup = batasDusun && !gis.selected.value.includes('dusun-demografi')
-    const companionCode = code === 'dusun-demografi' ? 'dusun-komoditas' : code === 'dusun-komoditas' ? 'dusun-demografi' : undefined
-    const companion = companionCode && gis.selected.value.includes(companionCode) ? gis.datasets[companionCode] : undefined
+    const isDusunOverlay = (dusunProfileCodes as readonly string[]).includes(code)
+    const companionOverlays = isDusunOverlay
+      ? dusunProfileCodes
+          .filter((companionCode) => companionCode !== code && gis.selected.value.includes(companionCode))
+          .map((companionCode) => ({ code: companionCode, overlay: gis.datasets[companionCode] }))
+      : []
     const legend = gisLegend(definition.id)
     const options: L.GeoJSONOptions & L.PathOptions = {
       pane: gisPane(definition.id),
-      filter: cropFilter(definition.id),
+      filter: cropFilter(definition.id) ?? evacuationFilter(definition.id),
       className: batasDusun ? 'batas-dusun' : '',
       renderer: definition.id === 'kerentanan-fisik' || definition.id === 'rumah' ? gisPolygonRenderer : undefined,
       style: (feature) => gisStyle(definition.id, feature),
       pointToLayer: (feature, latlng) => {
-        const point = definition.id === 'jalur-evakuasi' ? evacuationStyle(feature) : legend[0]
+        const point = isEvacuationLayer(definition.id) ? evacuationStyle(feature) : legend[0]
         if (point?.symbol !== 'point') return L.circleMarker(latlng, { pane: 'gis-points', radius: 7 })
         const icon = document.createElement('i')
         icon.className = `ri-${point.icon}-line`
@@ -407,12 +430,24 @@ function renderGis() {
               popup.options.autoPanPaddingBottomRight = L.point(12, 100)
             }
             if (progeo) {
-              const related =
-                companion?.kind === 'geojson'
-                  ? companion.data.features.find(({ properties }) => properties?.Id === feature.properties?.Id && properties?.['NAMA DUSUN'] === feature.properties?.['NAMA DUSUN'])
-                  : undefined
-              if (boundaryPopup) return related ? progeoPopup('dusun-komoditas', related) : progeoPopup('batas-dusun', feature)
-              return progeoPopup(code, feature, related)
+              const related = companionOverlays.flatMap(({ code: companionCode, overlay: companion }) => {
+                if (companion?.kind !== 'geojson') return []
+                const match = companion.data.features.find(({ properties }) => properties?.Id === feature.properties?.Id && properties?.['NAMA DUSUN'] === feature.properties?.['NAMA DUSUN'])
+                return match ? [{ code: companionCode, feature: match }] : []
+              })
+              if (boundaryPopup) {
+                if (!related.length) return progeoPopup('batas-dusun', feature)
+                return progeoPopup(
+                  related[0].code,
+                  related[0].feature,
+                  related.slice(1).map((item) => item.feature)
+                )
+              }
+              return progeoPopup(
+                code,
+                feature,
+                related.map((item) => item.feature)
+              )
             }
             const fields: [string, unknown][] = []
             const labels = [
@@ -738,6 +773,7 @@ onBeforeUnmount(() => {
         :population="profileNumber('PENDUDUK')"
         :households="profileNumber('KK')"
         :fruits="fruitNames(profileBoundary?.properties?.BUAH)"
+        :crops="profileCrops"
         :fields="profileFields"
         :health-count="healthFacilities.length"
         :groups="profileGroups"

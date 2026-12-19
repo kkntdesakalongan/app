@@ -16,10 +16,32 @@ const labels: Readonly<Record<string, string>> = {
   'PEN LAKI': 'Penduduk laki-laki',
   'PEN WANITA': 'Penduduk perempuan',
   BUAH: 'Komoditas buah',
+  PADI: 'Padi',
+  JAGUNG: 'Jagung',
+  SINGKONG: 'Singkong',
+  KELAPA: 'Kelapa',
+  KOPI: 'Kopi',
+  KAPUK: 'Kapuk',
+  KAKAO: 'Kakao',
   NO: 'No.',
   Dusun: 'Dusun',
   Northing: 'Lintang',
   Easting: 'Bujur',
+}
+
+export const cropFields = [
+  { key: 'PADI', name: 'padi' },
+  { key: 'JAGUNG', name: 'jagung' },
+  { key: 'SINGKONG', name: 'singkong' },
+  { key: 'KELAPA', name: 'kelapa' },
+  { key: 'KOPI', name: 'kopi' },
+  { key: 'KAPUK', name: 'kapuk' },
+  { key: 'KAKAO', name: 'kakao' },
+] as const
+
+export interface CropCommodityItem {
+  name: string
+  amount?: string
 }
 
 const number = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 })
@@ -44,15 +66,38 @@ export function fruitNames(value: unknown) {
   ]
 }
 
-function addFruitPhotos(content: HTMLElement, value: unknown) {
-  const photos = fruitNames(value).flatMap((fruit) => (commodityPhotos[fruit] ? [{ fruit, photo: commodityPhotos[fruit] }] : []))
+export function parseTonValue(value: unknown) {
+  if (typeof value !== 'string') return 0
+  const trimmed = value.trim()
+  if (!trimmed || trimmed === '-') return 0
+  const match = trimmed.match(/^(\d+(?:[.,]\d+)?)/)
+  if (!match) return 0
+  const parsed = Number(match[1].replace(',', '.'))
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+}
+
+export function cropCommodities(properties?: Record<string, unknown> | null): CropCommodityItem[] {
+  if (!properties) return []
+  const items: CropCommodityItem[] = []
+  for (const { key, name } of cropFields) {
+    const raw = properties[key]
+    if (typeof raw !== 'string') continue
+    const amount = raw.trim()
+    if (parseTonValue(amount) > 0) items.push({ name, amount })
+  }
+  return items
+}
+
+function addCommodityPhotos(content: HTMLElement, names: readonly string[]) {
+  const unique = [...new Set(names)]
+  const photos = unique.flatMap((item) => (commodityPhotos[item] ? [{ item, photo: commodityPhotos[item] }] : []))
   if (!photos.length) return
 
   const gallery = document.createElement('section')
   gallery.className = 'gis-popup-gallery'
-  gallery.setAttribute('aria-label', 'Foto komoditas buah')
-  for (const { fruit, photo } of photos) {
-    const label = fruit.charAt(0).toUpperCase() + fruit.slice(1)
+  gallery.setAttribute('aria-label', 'Foto komoditas')
+  for (const { item, photo } of photos) {
+    const label = item.charAt(0).toUpperCase() + item.slice(1)
     const figure = document.createElement('figure')
     const source = document.createElement('a')
     source.href = photo.source
@@ -72,7 +117,7 @@ function addFruitPhotos(content: HTMLElement, value: unknown) {
   content.append(gallery)
 }
 
-export function gisFeaturePopup(title: string, fields: [string, unknown][], fruits?: unknown) {
+export function gisFeaturePopup(title: string, fields: [string, unknown][], commodities: readonly string[] = []) {
   const content = document.createElement('section')
   const heading = document.createElement('h2')
   heading.textContent = title
@@ -93,7 +138,7 @@ export function gisFeaturePopup(title: string, fields: [string, unknown][], frui
   content.append(heading)
   if (fields.length) {
     body.append(details)
-    addFruitPhotos(body, fruits)
+    addCommodityPhotos(body, commodities)
     content.append(body)
   }
   return content
@@ -105,9 +150,12 @@ export function progeoFields(properties: Record<string, unknown>) {
     .map(([field, label]): [string, unknown] => [label, properties[field]])
 }
 
-export function progeoPopup(code: ProgeoCode | 'batas-dusun', feature: Feature, companion?: Feature) {
-  const properties: Record<string, unknown> =
-    code === 'batas-dusun' ? { 'NAMA DUSUN': feature.properties?.['NAMA DUSUN'], RW: feature.properties?.RW } : { ...companion?.properties, ...feature.properties }
+export function progeoPopup(code: ProgeoCode | 'batas-dusun', feature: Feature, companions: readonly Feature[] = []) {
+  const merged: Record<string, unknown> = {}
+  for (const companion of companions) Object.assign(merged, companion.properties)
+  Object.assign(merged, feature.properties)
+  const properties: Record<string, unknown> = code === 'batas-dusun' ? { 'NAMA DUSUN': feature.properties?.['NAMA DUSUN'], RW: feature.properties?.RW } : merged
   const title = properties['NAMA DUSUN'] ?? properties.Nama ?? progeoDatasets.find((dataset) => dataset.code === code)?.name ?? 'Batas Dusun'
-  return gisFeaturePopup(String(title), progeoFields(properties), properties.BUAH)
+  const commodities = [...fruitNames(properties.BUAH), ...cropCommodities(properties).map(({ name }) => name)]
+  return gisFeaturePopup(String(title), progeoFields(properties), commodities)
 }

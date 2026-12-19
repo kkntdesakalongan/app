@@ -5,19 +5,21 @@ export const landUseLegend = palette;
 export const vulnerabilityClasses = ["RENDAH", "SEDANG", "TINGGI"] as const;
 export const vulnerabilityDatasets = [
   { code: "kerentanan-fisik", name: "Kerentanan Fisik", shapefile: "KERENTANAN_FISIK", classField: "KELAS" },
-  { code: "fasilitas-kesehatan", name: "Fasilitas Kesehatan", shapefile: "FASKES", classField: "KELAS", nameField: "Keterangan" },
   { code: "fasilitas-umum", name: "Fasilitas Umum", shapefile: "FASUM", classField: "KELAS", nameField: "NAMA" },
-  { code: "fasilitas-pendidikan", name: "Fasilitas Pendidikan", shapefile: "PENDIDIKAN", classField: "KELAS", nameField: "PENDIDIKAN" },
   { code: "rumah", name: "Rumah", shapefile: "RUMAH", classField: "KELAS" },
-  { code: "kerentanan-lingkungan", name: "Kerentanan Lingkungan", shapefile: "RENTAN_LINGKUNGAN", classField: "SKOR" },
+  { code: "kerentanan-lingkungan", name: "Kerentanan Lingkungan", shapefile: "RENTAN_LINGKUNGAN", classField: "KELAS" },
+  { code: "kerentanan-sosial", name: "Kerentanan Sosial", shapefile: "KERENTANAN_SOSIAL", classField: "KELAS" },
+  { code: "kerentanan-ekonomi", name: "Kerentanan Ekonomi", shapefile: "KERENTANAN_EKONOMI", classField: "KELAS" },
   { code: "kelas-hutan", name: "Kelas Hutan", shapefile: "HUTAN_KELAS", classField: "SKOR" },
   { code: "kelas-semak", name: "Kelas Semak", shapefile: "SEMAK_KELAS", classField: "SKOR" },
 ] as const;
 export const evacuationSupportingDatasets = [
-  { code: "rambu-jalur-evakuasi", name: "Rambu Jalur Evakuasi", table: "rambu_jalur evakuasi", geometry: "point", nameField: "arah rambu" },
+  { code: "rambu-jalur-evakuasi", name: "Rambu Evakuasi", table: "rambu_jalur evakuasi", geometry: "point", nameField: "arah rambu" },
   { code: "rambu-peringatan", name: "Rambu Peringatan", table: "rambu_peringatan", geometry: "point", nameField: "keterangan" },
   { code: "titik-longsor", name: "Titik Longsor", table: "tiitk longsor", geometry: "point", nameField: "keterangan" },
-  { code: "jaringan-jalan", name: "Jaringan Jalan", table: "jalan_net_v3", geometry: "line" },
+  { code: "jaringan-jalan", name: "Jalan", table: "jalan_net_v3", geometry: "line", nameField: "Kelas_Jln" },
+  { code: "fasilitas-kesehatan", name: "Kesehatan", table: "FU_Kesehatan", geometry: "point", nameField: "Keterangan" },
+  { code: "fasilitas-pendidikan", name: "Pendidikan", table: "FU_Pendidikan", geometry: "point", nameField: "Nama" },
   { code: "masjid", name: "Masjid", table: "masjid", geometry: "point" },
   { code: "batas-administrasi", name: "Batas Administrasi", table: "batas administrasi_ar", geometry: "polygon", nameField: "WADMKD" },
 ] as const;
@@ -25,6 +27,7 @@ export const evacuationSupportingDatasets = [
 export const progeoDatasets = [
   { code: "dusun-demografi", name: "Demografi Dusun", geometry: "polygon" },
   { code: "dusun-komoditas", name: "Komoditas Buah Dusun", geometry: "polygon" },
+  { code: "dusun-pertanian", name: "Komoditas Pertanian & Perkebunan", geometry: "polygon" },
   { code: "posyandu", name: "Posyandu", geometry: "point" },
   { code: "puskesmas", name: "Puskesmas", geometry: "point" },
 ] as const;
@@ -54,6 +57,15 @@ export const progeoProperties = {
     "PEN WANITA": z.number(),
   }),
   "dusun-komoditas": dusunProperties.extend({ BUAH: progeoText }),
+  "dusun-pertanian": dusunProperties.extend({
+    PADI: progeoText,
+    JAGUNG: progeoText,
+    SINGKONG: progeoText,
+    KELAPA: progeoText,
+    KOPI: progeoText,
+    KAPUK: progeoText,
+    KAKAO: progeoText,
+  }),
   posyandu: facilityProperties.extend({ NO: z.int(), Dusun: progeoText }),
   puskesmas: facilityProperties.extend({ NO: z.boolean() }),
 } satisfies Record<ProgeoCode, z.ZodObject>;
@@ -113,7 +125,7 @@ export const gisDatasets = [
   { code: "area-longsor", name: "Area Longsor", layers: ["area-longsor"] },
   { code: "area-terdampak", name: "Area Terdampak", layers: ["area-terdampak"] },
   { code: "persil-tanah", name: "Persil Tanah", layers: ["persil-tanah"] },
-  { code: "jalur-evakuasi", name: "Jalur Evakuasi", layers: ["jalur-evakuasi"] },
+  { code: "jalur-evakuasi", name: "Jalur Evakuasi", layers: ["rute-longsor-tes", "rute-tes-tea", "titik-evakuasi-sementara", "titik-evakuasi-akhir"] },
   ...[...vulnerabilityDatasets, ...evacuationSupportingDatasets, ...tileDatasets, ...progeoDatasets].map(({ code, name }) => ({
     code,
     name,
@@ -226,6 +238,17 @@ const progeoColumnMappings: Record<ProgeoCode, readonly GisColumnMappingField[]>
     { key: "Id", label: "ID Dusun", required: true, defaults: ["Id"] },
     { key: "NAMA DUSUN", label: "Nama dusun", required: true, defaults: ["NAMA DUSUN"] },
     { key: "BUAH", label: "Komoditas buah", required: true, defaults: ["BUAH"] },
+  ],
+  "dusun-pertanian": [
+    { key: "Id", label: "ID Dusun", required: true, defaults: ["Id"] },
+    { key: "NAMA DUSUN", label: "Nama dusun", required: true, defaults: ["NAMA DUSUN"] },
+    { key: "PADI", label: "Padi", required: true, defaults: ["PADI"] },
+    { key: "JAGUNG", label: "Jagung", required: true, defaults: ["JAGUNG"] },
+    { key: "SINGKONG", label: "Singkong", required: true, defaults: ["SINGKONG"] },
+    { key: "KELAPA", label: "Kelapa", required: true, defaults: ["KELAPA"] },
+    { key: "KOPI", label: "Kopi", required: true, defaults: ["KOPI"] },
+    { key: "KAPUK", label: "Kapuk", required: true, defaults: ["KAPUK"] },
+    { key: "KAKAO", label: "Kakao", required: true, defaults: ["KAKAO"] },
   ],
   posyandu: [
     { key: "NO", label: "Nomor", required: true, defaults: ["NO"] },
