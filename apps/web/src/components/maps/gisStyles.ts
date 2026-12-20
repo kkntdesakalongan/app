@@ -39,6 +39,7 @@ const pointIcons = {
   masjid: 'moon-clear',
   posyandu: 'parent',
   puskesmas: 'hospital',
+  umkm: 'store-2',
 } satisfies Record<PointDataset, RemixIconName>
 
 export function evacuationStyle(feature?: Feature) {
@@ -86,6 +87,7 @@ const progeoColors = {
   'dusun-pertanian': '#15803d',
   posyandu: '#0369a1',
   puskesmas: '#be185d',
+  umkm: '#a16207',
 } satisfies Record<ProgeoCode, string>
 
 const cropLegends = new Map([

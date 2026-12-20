@@ -400,7 +400,7 @@ function renderGis() {
         icon.className = `ri-${point.icon}-line`
         icon.setAttribute('aria-hidden', 'true')
         icon.style.backgroundColor = point.color
-        const name = feature.properties?.name ?? feature.properties?.Nama
+        const name = feature.properties?.name ?? feature.properties?.Nama ?? feature.properties?.['Nama UMKM']
         return L.marker(latlng, {
           pane: 'gis-points',
           title: typeof name === 'string' && name ? `${point.label} · ${name}` : point.label,

@@ -27,6 +27,11 @@ const labels: Readonly<Record<string, string>> = {
   Dusun: 'Dusun',
   Northing: 'Lintang',
   Easting: 'Bujur',
+  'Jam Operasional': 'Jam operasional',
+  'Kategori UMKM': 'Kategori UMKM',
+  'Sudah ada di Google Maps?': 'Sudah ada di Google Maps?',
+  Kontak: 'Kontak',
+  'Tingkat Aksesibilitas': 'Tingkat aksesibilitas',
 }
 
 export const cropFields = [
@@ -155,7 +160,7 @@ export function progeoPopup(code: ProgeoCode | 'batas-dusun', feature: Feature, 
   for (const companion of companions) Object.assign(merged, companion.properties)
   Object.assign(merged, feature.properties)
   const properties: Record<string, unknown> = code === 'batas-dusun' ? { 'NAMA DUSUN': feature.properties?.['NAMA DUSUN'], RW: feature.properties?.RW } : merged
-  const title = properties['NAMA DUSUN'] ?? properties.Nama ?? progeoDatasets.find((dataset) => dataset.code === code)?.name ?? 'Batas Dusun'
+  const title = properties['NAMA DUSUN'] ?? properties.Nama ?? properties['Nama UMKM'] ?? progeoDatasets.find((dataset) => dataset.code === code)?.name ?? 'Batas Dusun'
   const commodities = [...fruitNames(properties.BUAH), ...cropCommodities(properties).map(({ name }) => name)]
   return gisFeaturePopup(String(title), progeoFields(properties), commodities)
 }

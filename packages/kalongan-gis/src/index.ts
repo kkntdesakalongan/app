@@ -30,6 +30,7 @@ export const progeoDatasets = [
   { code: "dusun-pertanian", name: "Komoditas Pertanian & Perkebunan", geometry: "polygon" },
   { code: "posyandu", name: "Posyandu", geometry: "point" },
   { code: "puskesmas", name: "Puskesmas", geometry: "point" },
+  { code: "umkm", name: "UMKM", geometry: "point" },
 ] as const;
 export type ProgeoCode = (typeof progeoDatasets)[number]["code"];
 export function isProgeoDataset(code: string): code is ProgeoCode {
@@ -68,6 +69,14 @@ export const progeoProperties = {
   }),
   posyandu: facilityProperties.extend({ NO: z.int(), Dusun: progeoText }),
   puskesmas: facilityProperties.extend({ NO: z.boolean() }),
+  umkm: z.object({
+    "Nama UMKM": progeoText.nullable(),
+    "Jam Operasional": progeoText.nullable(),
+    "Kategori UMKM": progeoText.nullable(),
+    "Sudah ada di Google Maps?": progeoText.nullable(),
+    Kontak: progeoText.nullable(),
+    "Tingkat Aksesibilitas": progeoText.nullable(),
+  }),
 } satisfies Record<ProgeoCode, z.ZodObject>;
 
 const intersectionDataset = { code: "intersection", name: "Interseksi" } as const;
@@ -262,6 +271,14 @@ const progeoColumnMappings: Record<ProgeoCode, readonly GisColumnMappingField[]>
     { key: "Nama", label: "Nama puskesmas", required: true, defaults: ["Nama"] },
     { key: "Northing", label: "Northing", required: true, defaults: ["Northing"] },
     { key: "Easting", label: "Easting", required: true, defaults: ["Easting"] },
+  ],
+  umkm: [
+    { key: "Nama UMKM", label: "Nama UMKM", required: true, defaults: ["Nama UMKM"] },
+    { key: "Jam Operasional", label: "Jam operasional", required: false, defaults: ["Jam Operasional"] },
+    { key: "Kategori UMKM", label: "Kategori UMKM", required: false, defaults: ["Kategori UMKM"] },
+    { key: "Sudah ada di Google Maps?", label: "Sudah ada di Google Maps?", required: false, defaults: ["Sudah ada di Google Maps?"] },
+    { key: "Kontak", label: "Kontak", required: false, defaults: ["Kontak"] },
+    { key: "Tingkat Aksesibilitas", label: "Tingkat aksesibilitas", required: false, defaults: ["Tingkat Aksesibilitas"] },
   ],
 };
 

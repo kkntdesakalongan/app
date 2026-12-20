@@ -46,7 +46,7 @@ export const gisLayerGroups = {
   tematik: {
     label: 'Tematik',
     icon: 'heart-pulse',
-    layerIds: ['dusun-demografi', 'dusun-komoditas', 'dusun-pertanian', 'pertanian', 'perkebunan', 'posyandu', 'puskesmas'],
+    layerIds: ['dusun-demografi', 'dusun-komoditas', 'dusun-pertanian', 'pertanian', 'perkebunan', 'posyandu', 'puskesmas', 'umkm'],
   },
 } satisfies Record<string, { label: string; icon: RemixIconName; layerIds: (typeof gisLayers)[number]['id'][] }>
 
