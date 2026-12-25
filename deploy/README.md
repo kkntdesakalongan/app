@@ -6,6 +6,8 @@ PM2 runs the API as the `ubuntu` user and restores it at boot. Use `ssh kknkalon
 
 The public app URL is `https://webgis.southneuhof.tech`. Cloudflare Tunnel forwards requests to nginx, which serves the app and proxies the API and signed MinIO requests. The server stores configuration and the initial administrator credentials in `/opt/kknkalongan/app.env`. Keep this file private.
 
-Releases are in `/opt/kknkalongan/releases`, and `/opt/kknkalongan/current` points to the active release. PostgreSQL and MinIO data stay outside release directories. Monitor disk use and maintain database and object-storage backups separately.
+Releases are in `/opt/kknkalongan/releases`. After the API health check passes, the script keeps the active release (`current`) and the last working release (`previous`). It removes older release directories named with a commit SHA and an optional timestamp.
+
+If the health check fails, the script skips cleanup. The failed release can still be active. Its `.deploy-pending` file keeps the next deployment from selecting it for rollback. PostgreSQL and MinIO data stay outside release directories. Maintain separate backups for both.
 
 The runner executes repository code with the `ubuntu` account. Only trusted users should have push access.
